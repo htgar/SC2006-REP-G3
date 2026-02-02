@@ -1,7 +1,4 @@
----
-config:
-  layout: fixed
----
+```mermaid
 flowchart LR
  subgraph System[" "]
     direction TB
@@ -36,3 +33,4 @@ flowchart LR
     style TTSEngine fill:#f3e5f5,stroke:#000,stroke-width:2px
     style DeviceVoice fill:#f3e5f5,stroke:#000,stroke-width:2px
     style ConvAI fill:#f3e5f5,stroke:#000,stroke-width:2px
+```
