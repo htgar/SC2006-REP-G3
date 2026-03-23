@@ -1,13 +1,12 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MapIcon, List } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { MapIcon, List, Bike } from 'lucide-react';
 import { activityService, connectionService } from '../services';
 import { Activity } from '../types';
 import { ActivityCard } from '../components/activities/ActivityCard';
 import { ActivityMap } from '../components/activities/ActivityMap';
 import { FilterPanel, FilterState } from '../components/activities/FilterPanel';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { ActivityDetailPanel } from './ActivityDetailPage';
 
 const defaultFilters: FilterState = {
@@ -18,7 +17,6 @@ const defaultFilters: FilterState = {
 export default function ExplorePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user } = useAuth();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -31,6 +29,8 @@ export default function ExplorePage() {
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [interestedIds, setInterestedIds] = useState<Set<string>>(new Set());
+  const [showCycling, setShowCycling] = useState(false);
+  const [showSportsSG, setShowSportsSG] = useState(false);
 
   const search = searchParams.get('search') || '';
 
@@ -125,10 +125,39 @@ export default function ExplorePage() {
       </div>
 
       {/* Main content */}
-      <div className="flex-1 overflow-hidden">
+      <div className="flex-1 overflow-hidden relative">
         {view === 'map' ? (
-          <ActivityMap activities={activities} selectedActivity={selectedActivity}
-            onSelectActivity={handleMapSelect} onViewDetails={a => navigate(`/activities/${a.id}`)} />
+          <>
+            <ActivityMap activities={activities} selectedActivity={selectedActivity}
+              onSelectActivity={handleMapSelect} onViewDetails={a => navigate(`/activities/${a.id}`)}
+              showCycling={showCycling} showSportsSG={showSportsSG} />
+            <div className="absolute top-3 right-3 z-[1000] flex flex-col gap-2">
+              <button
+                onClick={() => setShowCycling(s => !s)}
+                title="Toggle cycling routes"
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold shadow-md border transition-colors ${
+                  showCycling
+                    ? 'bg-green-600 text-white border-green-700'
+                    : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                <Bike className="h-3.5 w-3.5" />
+                Cycling Routes
+              </button>
+              <button
+                onClick={() => setShowSportsSG(s => !s)}
+                title="Toggle SportsSG facilities"
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold shadow-md border transition-colors ${
+                  showSportsSG
+                    ? 'bg-red-600 text-white border-red-700'
+                    : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                <img src="/activesg-logo.png" className="h-3.5 w-3.5 object-contain" alt="" />
+                SportsSG Facilities
+              </button>
+            </div>
+          </>
         ) : (
           <div className="h-full overflow-y-auto p-6 bg-[#f5f5f7]">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">

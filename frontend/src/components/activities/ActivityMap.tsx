@@ -6,6 +6,7 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Activity } from '../../types';
+import apiClient from '../../services/api';
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -26,19 +27,24 @@ interface Props {
   onSelectActivity: (a: Activity) => void;
   onViewDetails?: (a: Activity) => void;
   onMapClick?: (lat: number, lng: number) => void;
-  pickMode?: boolean;       // shows crosshair cursor and allows coordinate picking
+  pickMode?: boolean;
   pickedLatLng?: { lat: number; lng: number } | null;
+  showCycling?: boolean;
+  showSportsSG?: boolean;
 }
 
 export const ActivityMap: React.FC<Props> = ({
   activities, selectedActivity, onSelectActivity, onViewDetails,
-  onMapClick, pickMode = false, pickedLatLng,
+  onMapClick, pickMode = false, pickedLatLng, showCycling = false, showSportsSG = false,
 }) => {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<L.Map | null>(null);
   const markers = useRef<L.Marker[]>([]);
   const pickMarker = useRef<L.Marker | null>(null);
+  const cyclingLayer = useRef<L.GeoJSON | null>(null);
+  const sportsSGLayer = useRef<L.LayerGroup | null>(null);
 
+  // Initialise map
   useEffect(() => {
     if (!mapRef.current || mapInstance.current) return;
     const map = L.map(mapRef.current).setView([1.3521, 103.8198], 12);
@@ -47,15 +53,103 @@ export const ActivityMap: React.FC<Props> = ({
       maxZoom: 19,
     }).addTo(map);
     if (pickMode && onMapClick) {
-      map.on('click', (e: L.LeafletMouseEvent) => {
-        onMapClick(e.latlng.lat, e.latlng.lng);
-      });
+      map.on('click', (e: L.LeafletMouseEvent) => onMapClick(e.latlng.lat, e.latlng.lng));
     }
     mapInstance.current = map;
     return () => { mapInstance.current?.remove(); mapInstance.current = null; };
   }, []);
 
-  // Show picked marker in pick mode
+  // Cycling routes overlay
+  useEffect(() => {
+    if (!mapInstance.current) return;
+
+    if (!showCycling) {
+      if (cyclingLayer.current) {
+        cyclingLayer.current.remove();
+        cyclingLayer.current = null;
+      }
+      return;
+    }
+
+    apiClient.get('/map-layers/cycling')
+      .then(res => {
+        if (!mapInstance.current) return;
+        if (cyclingLayer.current) cyclingLayer.current.remove();
+        cyclingLayer.current = L.geoJSON(res.data, {
+          style: {
+            color: '#16a34a',
+            weight: 2.5,
+            opacity: 0.75,
+            dashArray: '6, 4',
+          },
+        }).addTo(mapInstance.current);
+      })
+      .catch(err => console.error('[Map] Failed to load cycling routes:', err));
+  }, [showCycling]);
+
+  // SportsSG facilities overlay
+  useEffect(() => {
+    if (!mapInstance.current) return;
+
+    if (!showSportsSG) {
+      if (sportsSGLayer.current) {
+        sportsSGLayer.current.remove();
+        sportsSGLayer.current = null;
+      }
+      return;
+    }
+
+    apiClient.get('/map-layers/sportssg')
+      .then(res => {
+        if (!mapInstance.current) return;
+        if (sportsSGLayer.current) sportsSGLayer.current.remove();
+
+        const group = L.layerGroup();
+        const iconSize = 28;
+        const customIcon = L.icon({
+          iconUrl: '/activesg-logo.png',
+          iconSize: [iconSize, iconSize],
+          iconAnchor: [iconSize / 2, iconSize],
+          popupAnchor: [0, -iconSize],
+        });
+
+        const geojson = res.data;
+        (geojson.features || []).forEach((feature: any) => {
+          const coords = feature.geometry?.coordinates;
+          const props = feature.properties || {};
+          if (!coords || coords.length < 2) return;
+
+          const name = props.VENUE || 'SportsSG Facility';
+          const block = props.ADDRESSBLOCKHOUSENUMBER || '';
+          const street = props.ADDRESSSTREETNAME || '';
+          const postal = props.POSTAL_CODE || '';
+          const address = [block, street].filter(Boolean).join(' ')
+            + (postal ? `, Singapore ${postal}` : '');
+          const detailsUrl = props.DETAILS || '';
+
+          L.marker([coords[1], coords[0]], { icon: customIcon })
+            .bindPopup(
+              `<div style="min-width:200px">
+                <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+                  <img src="/activesg-logo.png" style="width:20px;height:20px;object-fit:contain" alt=""/>
+                  <p style="font-weight:700;font-size:13px;margin:0;line-height:1.3">${name}</p>
+                </div>
+                <p style="font-size:11px;color:#374151;margin:0 0 6px">📍 ${address}</p>
+                ${detailsUrl ? `<a href="${detailsUrl}" target="_blank" rel="noopener noreferrer"
+                  style="font-size:11px;color:#5661f6;text-decoration:none">View on ActiveSG ↗</a>` : ''}
+              </div>`,
+              { maxWidth: 240 }
+            )
+            .addTo(group);
+        });
+
+        group.addTo(mapInstance.current);
+        sportsSGLayer.current = group;
+      })
+      .catch(err => console.error('[Map] Failed to load SportsSG facilities:', err));
+  }, [showSportsSG]);
+
+  // Pick-mode marker
   useEffect(() => {
     if (!mapInstance.current || !pickMode) return;
     if (pickedLatLng) {
@@ -65,7 +159,7 @@ export const ActivityMap: React.FC<Props> = ({
     }
   }, [pickedLatLng, pickMode]);
 
-  // Redraw activity markers
+  // Activity markers
   useEffect(() => {
     if (!mapInstance.current || pickMode) return;
     markers.current.forEach(m => m.remove());

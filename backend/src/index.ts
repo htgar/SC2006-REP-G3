@@ -22,6 +22,7 @@ import connectionRoutes from './routes/connection.routes';
 import messageRoutes from './routes/message.routes';
 import notificationRoutes from './routes/notification.routes';
 import analyticsRoutes from './routes/analytics.routes';
+import mapLayersRoutes from './routes/mapLayers.routes';
 
 import { initializeWebSocket } from './websocket';
 import { scheduleDailySync } from './services/datasync.service';
@@ -58,6 +59,7 @@ app.get('/health', (_req, res) => res.json({ status: 'ok', timestamp: new Date()
 // ── Public routes ───────────────────────────────────────────
 app.use('/api/auth', authRoutes);
 app.use('/api/activities', activityRoutes); // GET routes are public, write routes protected
+app.use('/api/map-layers', mapLayersRoutes); // public geospatial overlays
 
 // ── Protected routes ────────────────────────────────────────
 app.use('/api/users', authMiddleware, userRoutes);
