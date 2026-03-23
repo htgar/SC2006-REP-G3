@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Upload, MapPin } from 'lucide-react';
 import { activityService } from '../services';
@@ -6,6 +6,16 @@ import { ActivityMap } from '../components/activities/ActivityMap';
 import { toast } from 'sonner';
 
 const CATEGORIES = ['SPORTS','ARTS','CULTURE','FOOD','WELLNESS','EDUCATION','FAMILY','OTHER'];
+
+interface OneMapResult {
+  SEARCHVAL: string;
+  ADDRESS: string;
+  BUILDING: string;
+  ROAD_NAME: string;
+  POSTAL: string;
+  LATITUDE: string;
+  LONGITUDE: string;
+}
 
 export default function CreateActivityPage() {
   const navigate = useNavigate();
@@ -17,7 +27,59 @@ export default function CreateActivityPage() {
   const [images, setImages] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+
+  // Address autocomplete
+  const [suggestions, setSuggestions] = useState<OneMapResult[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const handleAddressInput = (value: string) => {
+    setForm(f => ({ ...f, address: value }));
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (value.length < 3) { setSuggestions([]); setShowDropdown(false); return; }
+    debounceRef.current = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await fetch(
+          `https://www.onemap.gov.sg/api/common/elastic/search?searchVal=${encodeURIComponent(value)}&returnGeom=Y&getAddrDetails=Y&pageNum=1`
+        );
+        const data = await res.json();
+        const results: OneMapResult[] = (data.results || []).slice(0, 6);
+        setSuggestions(results);
+        setShowDropdown(results.length > 0);
+      } catch {
+        setSuggestions([]);
+        setShowDropdown(false);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+  };
+
+  const handleSelectSuggestion = (s: OneMapResult) => {
+    const address = s.POSTAL !== 'NIL'
+      ? `${s.ADDRESS}, Singapore ${s.POSTAL}`
+      : s.ADDRESS;
+    setForm(f => ({ ...f, address }));
+    setPicked({ lat: parseFloat(s.LATITUDE), lng: parseFloat(s.LONGITUDE) });
+    setSuggestions([]);
+    setShowDropdown(false);
+  };
 
   const handleMapClick = (lat: number, lng: number) => {
     setPicked({ lat, lng });
@@ -31,7 +93,7 @@ export default function CreateActivityPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!picked) { toast.error('Please click on the map to set the activity location'); return; }
+    if (!picked) { toast.error('Please search for an address or click the map to set location'); return; }
     if (!form.startTime || !form.endTime) { toast.error('Please set start and end times'); return; }
     setSaving(true);
     try {
@@ -119,22 +181,63 @@ export default function CreateActivityPage() {
             <div className="space-y-5">
               <div className="bg-white rounded-2xl p-5 space-y-3">
                 <h3 className="text-xs font-semibold uppercase tracking-widest text-gray-400">Select Location</h3>
-                <p className="text-xs text-gray-500">Click anywhere on the map to drop a pin and set the activity location</p>
+
+                {/* Address search with autocomplete */}
+                <div ref={dropdownRef} className="relative">
+                  {lbl('Address', true)}
+                  <div className="relative">
+                    <input
+                      required
+                      value={form.address}
+                      onChange={e => handleAddressInput(e.target.value)}
+                      placeholder="Search by name, street or postal code…"
+                      className={inp}
+                      autoComplete="off"
+                    />
+                    {searching && (
+                      <div className="absolute right-3 top-2.5 w-4 h-4 border-2 border-[#5661f6] border-t-transparent rounded-full animate-spin" />
+                    )}
+                  </div>
+                  {showDropdown && suggestions.length > 0 && (
+                    <div className="absolute z-50 mt-1 w-full bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+                      {suggestions.map((s, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onMouseDown={e => e.preventDefault()} // prevent input blur before click fires
+                          onClick={() => handleSelectSuggestion(s)}
+                          className="w-full text-left px-3 py-2.5 text-sm hover:bg-[#5661f6]/5 flex items-start gap-2.5 border-b border-gray-50 last:border-0 transition-colors"
+                        >
+                          <MapPin className="h-3.5 w-3.5 text-[#5661f6] mt-0.5 flex-shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-gray-800 leading-snug truncate">
+                              {s.BUILDING !== 'NIL' ? s.BUILDING : s.SEARCHVAL}
+                            </p>
+                            <p className="text-xs text-gray-400 mt-0.5 truncate">
+                              {s.ROAD_NAME}{s.POSTAL !== 'NIL' ? ` · S(${s.POSTAL})` : ''}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-xs text-gray-400">Or click the map directly to drop a pin</p>
+
                 <div className="h-64 rounded-xl overflow-hidden ring-1 ring-gray-100">
                   <ActivityMap activities={[]} selectedActivity={null} onSelectActivity={()=>{}}
                     pickMode onMapClick={handleMapClick} pickedLatLng={picked}/>
                 </div>
+
                 {picked ? (
                   <div className="flex items-center gap-2 text-xs text-green-700 bg-green-50 rounded-lg px-3 py-2">
                     <MapPin className="h-3.5 w-3.5 flex-shrink-0"/>
-                    <span>Location set: {picked.lat.toFixed(5)}, {picked.lng.toFixed(5)}</span>
+                    <span>Pin set: {picked.lat.toFixed(5)}, {picked.lng.toFixed(5)}</span>
                   </div>
                 ) : (
-                  <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">📍 Click the map above to set location</p>
+                  <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">📍 Search for an address or click the map to set location</p>
                 )}
-                <div>{lbl('Address', true)}
-                  <input required value={form.address} onChange={e=>setForm(f=>({...f,address:e.target.value}))} placeholder="Full address, Singapore 000000" className={inp}/>
-                </div>
               </div>
 
               <div className="bg-white rounded-2xl p-4 text-xs text-gray-500 space-y-1.5">
