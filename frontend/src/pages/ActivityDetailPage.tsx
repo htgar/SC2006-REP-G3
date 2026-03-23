@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Calendar, Clock, MapPin, Users, MessageSquare, Edit, Trash, X, ExternalLink } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { activityService, connectionService, notificationService } from '../services';
+import { activityService, connectionService } from '../services';
 import { Activity } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
@@ -102,7 +102,15 @@ export default function ActivityDetailPage() {
     setSendingRequest(true);
     try {
       await connectionService.sendRequest(neighbourId, activityId, `Hey! I'm interested in "${activity?.title}". Want to join together?`);
+      setNeighbours(ns => ns.map(n => String(n.participantId) === String(neighbourId) ? { ...n, requestStatus: 'PENDING' } : n));
     } catch { /* silently handle if already sent */ } finally { setSendingRequest(false); }
+  };
+
+  const handleAcceptRequest = async (requestId: string, participantId: string) => {
+    try {
+      await connectionService.acceptRequest(requestId);
+      setNeighbours(ns => ns.map(n => String(n.participantId) === String(participantId) ? { ...n, requestStatus: 'ACCEPTED' } : n));
+    } catch (err: any) { console.error(err); }
   };
 
   const handleDelete = async () => {
@@ -209,11 +217,26 @@ export default function ActivityDetailPage() {
                               )}
                             </div>
                           </div>
-                          <button disabled={sendingRequest}
-                            onClick={() => handleSendRequest(n.participantId)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#5661f6] text-white text-xs rounded-lg hover:bg-[#4551e6] transition-colors disabled:opacity-60">
-                            <MessageSquare className="h-3.5 w-3.5" /> Connect
-                          </button>
+                          {n.requestStatus === 'ACCEPTED' || n.requestStatus === 'received_ACCEPTED' ? (
+                            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-green-100 text-green-700 text-xs rounded-lg font-medium">
+                              ✓ Connected
+                            </span>
+                          ) : n.requestStatus === 'PENDING' ? (
+                            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-500 text-xs rounded-lg font-medium">
+                              Request Sent
+                            </span>
+                          ) : n.requestStatus === 'received_PENDING' ? (
+                            <button onClick={() => handleAcceptRequest(String(n.requestId), String(n.participantId))}
+                              className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-500 text-white text-xs rounded-lg hover:bg-orange-600 transition-colors">
+                              <MessageSquare className="h-3.5 w-3.5" /> Accept
+                            </button>
+                          ) : (
+                            <button disabled={sendingRequest}
+                              onClick={() => handleSendRequest(n.participantId)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#5661f6] text-white text-xs rounded-lg hover:bg-[#4551e6] transition-colors disabled:opacity-60">
+                              <MessageSquare className="h-3.5 w-3.5" /> Connect
+                            </button>
+                          )}
                         </div>
                       ))}
                       <button onClick={() => connectionService.broadcastRequest(activityId!, "Hey neighbours! Want to join this activity together?")}

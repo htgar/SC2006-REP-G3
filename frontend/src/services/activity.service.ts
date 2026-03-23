@@ -35,4 +35,9 @@ export const activityService = {
     const res = await apiClient.get('/activities/organiser/mine');
     return (res.data || []).map(mapBackendActivity);
   },
+
+  async getMyInterests(): Promise<Activity[]> {
+    const res = await apiClient.get('/activities/participant/interests');
+    return (res.data || []).map(mapBackendActivity);
+  },
 };

@@ -128,6 +128,14 @@ export class ActivityController {
     } catch (err) { next(err); }
   }
 
+  /** Get activities the current user has expressed interest in */
+  async getMyInterests(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const activities = await activityService.getMyInterests(req.user!.userId);
+      res.json(activities);
+    } catch (err) { next(err); }
+  }
+
   /** Add images to an existing activity */
   async addImages(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {

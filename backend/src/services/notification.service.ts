@@ -68,7 +68,7 @@ export class NotificationService {
    */
   async getBadgeCounts(userId: number): Promise<{ messages: number; requests: number; notifications: number }> {
     const [messages, requests, notifications] = await Promise.all([
-      this.prisma.messageReceipt.count({ where: { recipientId: userId, readAt: null } }),
+      this.prisma.messageReceipt.count({ where: { recipientId: userId, readAt: null, message: { messageType: 'TEXT' } } }),
       this.prisma.connectionRequest.count({ where: { receiverId: userId, status: 'PENDING' } }),
       this.prisma.notification.count({ where: { recipientId: userId, isRead: false } }),
     ]);

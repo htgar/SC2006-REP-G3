@@ -115,7 +115,7 @@ export class MessageService {
    */
   async getUnreadCount(userId: number): Promise<number> {
     return this.prisma.messageReceipt.count({
-      where: { recipientId: userId, readAt: null },
+      where: { recipientId: userId, readAt: null, message: { messageType: 'TEXT' } },
     });
   }
 
@@ -146,7 +146,7 @@ export class MessageService {
     const withUnread = await Promise.all(
       connections.map(async (conn: any) => {
         const unreadCount = await this.prisma.messageReceipt.count({
-          where: { message: { connectionId: conn.id }, recipientId: userId, readAt: null },
+          where: { message: { connectionId: conn.id, messageType: 'TEXT' }, recipientId: userId, readAt: null },
         });
         return { ...conn, unreadCount };
       })

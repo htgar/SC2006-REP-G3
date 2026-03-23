@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, ArrowRight, Users, TrendingUp, Plus } from 'lucide-react';
+import { Calendar, Users, TrendingUp, Plus } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { activityService } from '../services';
 import { Activity } from '../types';
@@ -36,8 +36,7 @@ export default function MyActivitiesPage() {
   useEffect(() => {
     Promise.all([
       user?.isOrganiser ? activityService.getMyActivities().catch(() => []) : Promise.resolve([]),
-      activityService.browse({ hasInterestedNeighbours: false }).then(r =>
-        r.activities.filter(a => a.isInterested)).catch(() => []),
+      activityService.getMyInterests().catch(() => []),
     ]).then(([mine, interested]) => {
       setMyActivities(mine);
       setInterestedActivities(interested);

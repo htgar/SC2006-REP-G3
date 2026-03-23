@@ -230,6 +230,26 @@ export class ActivityService {
   }
 
   /**
+   * Get activities the current user has expressed active interest in
+   */
+  async getMyInterests(participantId: number): Promise<any[]> {
+    const interests = await this.prisma.interest.findMany({
+      where: { participantId, isActive: true },
+      include: {
+        activity: {
+          include: {
+            images: true,
+            organiser: { select: { id: true, name: true, planningArea: true } },
+            _count: { select: { interests: { where: { isActive: true } } } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return interests.map((i: any) => ({ ...this.formatActivity(i.activity), isInterested: true }));
+  }
+
+  /**
    * Count interested neighbours for an activity in a planning area
    */
   async getInterestedNeighboursCount(activityId: number, planningArea: string): Promise<number> {

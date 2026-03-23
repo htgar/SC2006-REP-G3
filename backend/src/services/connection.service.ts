@@ -45,7 +45,7 @@ export class ConnectionService {
   private async ensureGroupMembership(participantId: number, activityId: number, activity: any): Promise<void> {
     let groupConnection = await this.prisma.connection.findFirst({
       where: { activityId, connectionType: ConnectionType.GROUP, status: 'ACTIVE' },
-      include: { members: { select: { participantId: true } } },
+      include: { members: { select: { participantId: true, isActive: true } } },
     });
 
     if (!groupConnection) {
@@ -55,31 +55,42 @@ export class ConnectionService {
           connectionType: ConnectionType.GROUP,
           members: { create: [{ participantId: activity.organiserId }] },
         },
-        include: { members: { select: { participantId: true } } },
+        include: { members: { select: { participantId: true, isActive: true } } },
       });
     }
 
-    const memberIds = new Set(groupConnection.members.map((m: any) => m.participantId));
+    const existingMember = groupConnection.members.find((m: any) => m.participantId === participantId);
 
-    if (!memberIds.has(participantId)) {
+    if (!existingMember) {
+      // First time joining — create member record
       await this.prisma.connectionMember.create({
         data: { connectionId: groupConnection.id, participantId },
       });
-
-      const existingMembers = await this.prisma.connectionMember.findMany({
-        where: { connectionId: groupConnection.id, isActive: true, participantId: { not: participantId } },
+    } else if (!existingMember.isActive) {
+      // Rejoining after withdrawal — reactivate the existing record
+      await this.prisma.connectionMember.updateMany({
+        where: { connectionId: groupConnection.id, participantId },
+        data: { isActive: true, leftAt: null },
       });
-      await this.prisma.message.create({
-        data: {
-          connectionId: groupConnection.id,
-          senderId: participantId,
-          content: 'joined the group',
-          messageType: MessageType.SYSTEM,
-          deliveredAt: new Date(),
-          receipts: { create: existingMembers.map((m: any) => ({ recipientId: m.participantId })) },
-        },
-      });
+    } else {
+      // Already an active member — nothing to do
+      return;
     }
+
+    // Post "joined the group" system message for new/rejoining members
+    const activeMembers = await this.prisma.connectionMember.findMany({
+      where: { connectionId: groupConnection.id, isActive: true, participantId: { not: participantId } },
+    });
+    await this.prisma.message.create({
+      data: {
+        connectionId: groupConnection.id,
+        senderId: participantId,
+        content: 'joined the group',
+        messageType: MessageType.SYSTEM,
+        deliveredAt: new Date(),
+        receipts: { create: activeMembers.map((m: any) => ({ recipientId: m.participantId })) },
+      },
+    });
   }
 
   /**
@@ -102,10 +113,28 @@ export class ConnectionService {
       where: { activityId, connectionType: ConnectionType.GROUP, status: 'ACTIVE' },
     });
     if (groupConnection) {
+      // Deactivate the member
       await this.prisma.connectionMember.updateMany({
         where: { connectionId: groupConnection.id, participantId },
         data: { isActive: false, leftAt: new Date() },
       });
+
+      // Post "left the group" system message to remaining active members
+      const remainingMembers = await this.prisma.connectionMember.findMany({
+        where: { connectionId: groupConnection.id, isActive: true },
+      });
+      if (remainingMembers.length > 0) {
+        await this.prisma.message.create({
+          data: {
+            connectionId: groupConnection.id,
+            senderId: participantId,
+            content: 'left the group',
+            messageType: MessageType.SYSTEM,
+            deliveredAt: new Date(),
+            receipts: { create: remainingMembers.map((m: any) => ({ recipientId: m.participantId })) },
+          },
+        });
+      }
     }
   }
 
@@ -152,30 +181,40 @@ export class ConnectionService {
       },
     });
 
-    // Check existing connections/requests to avoid duplicate
+    // Fetch existing request statuses so the UI can reflect them
     const sentRequests = await this.prisma.connectionRequest.findMany({
-      where: { senderId: participantId, activityId, status: { in: ['PENDING', 'ACCEPTED'] } },
-      select: { receiverId: true },
+      where: { senderId: participantId, activityId },
+      select: { receiverId: true, status: true },
     });
     const receivedRequests = await this.prisma.connectionRequest.findMany({
-      where: { receiverId: participantId, activityId, status: { in: ['PENDING', 'ACCEPTED'] } },
-      select: { senderId: true },
+      where: { receiverId: participantId, activityId },
+      select: { id: true, senderId: true, status: true },
     });
-    const existingPartnerIds = new Set([
-      ...sentRequests.map((r: any) => r.receiverId),
-      ...receivedRequests.map((r: any) => r.senderId),
-    ]);
+
+    const requestStatusMap = new Map<number, { status: string; requestId?: number }>();
+    sentRequests.forEach((r: any) => requestStatusMap.set(r.receiverId, { status: r.status }));
+    receivedRequests.forEach((r: any) => {
+      const existing = requestStatusMap.get(r.senderId);
+      // If both sent requests (mutual pending), prioritise the received one so the viewer can accept
+      if (!existing || (existing.status === 'PENDING' && r.status === 'PENDING')) {
+        requestStatusMap.set(r.senderId, { status: `received_${r.status}`, requestId: r.id });
+      }
+    });
 
     return interests
-      .filter((i: any) => !existingPartnerIds.has(i.participantId))
-      .map((i: any) => ({
-        planningArea: i.participant.planningArea,
-        commonInterests: i.participant.interestPreferences?.filter((p: string) =>
-          currentUser.interestPreferences?.includes(p as any)
-        ).length ?? 0,
-        interestedSince: i.createdAt,
-        participantId: i.participantId,
-      }));
+      .map((i: any) => {
+        const reqInfo = requestStatusMap.get(i.participantId);
+        return {
+          planningArea: i.participant.planningArea,
+          commonInterests: i.participant.interestPreferences?.filter((p: string) =>
+            currentUser.interestPreferences?.includes(p as any)
+          ).length ?? 0,
+          interestedSince: i.createdAt,
+          participantId: i.participantId,
+          requestStatus: reqInfo?.status ?? null,
+          requestId: reqInfo?.requestId ?? null,
+        };
+      });
   }
 
   /**
@@ -192,14 +231,17 @@ export class ConnectionService {
     }
 
     const existing = await this.prisma.connectionRequest.findFirst({
-      where: {
-        senderId,
-        receiverId,
-        activityId,
-        status: RequestStatus.PENDING,
-      },
+      where: { senderId, receiverId, activityId, status: RequestStatus.PENDING },
     });
     if (existing) throw new ConflictError('Connection request already pending');
+
+    // If the other user already sent a pending request, auto-accept it (mutual interest)
+    const reverseRequest = await this.prisma.connectionRequest.findFirst({
+      where: { senderId: receiverId, receiverId: senderId, activityId, status: RequestStatus.PENDING },
+    });
+    if (reverseRequest) {
+      return this.acceptRequest(reverseRequest.id, senderId);
+    }
 
     const alreadyConnected = await this.prisma.connectionRequest.findFirst({
       where: {

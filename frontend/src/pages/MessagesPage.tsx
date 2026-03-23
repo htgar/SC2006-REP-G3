@@ -17,7 +17,7 @@ export default function MessagesPage() {
   const { connectionId } = useParams<{ connectionId?: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { socket, joinConversation } = useSocket();
+  const { socket, joinConversation, refreshBadges } = useSocket();
   const [conversations, setConversations] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
   const [messageText, setMessageText] = useState('');
@@ -42,6 +42,7 @@ export default function MessagesPage() {
     setMessages((res.messages || []).map((m: any) => ({ ...m, isCurrentUser: String(m.senderId) === String(user?.id) })));
     await messageService.markAsRead(String(conv.id));
     setConversations(cs => cs.map(c => c.id === conv.id ? { ...c, unreadCount: 0 } : c));
+    refreshBadges();
   }, [joinConversation, user]);
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export default function MessagesPage() {
     const handler = (msg: any) => {
       if (String(msg.connectionId) === String(activeConv.id)) {
         setMessages(prev => [...prev, { ...msg, isCurrentUser: String(msg.senderId) === String(user?.id) }]);
-        messageService.markAsRead(String(activeConv.id));
+        messageService.markAsRead(String(activeConv.id)).then(() => refreshBadges());
       } else {
         setConversations(cs => cs.map(c => String(c.id) === String(msg.connectionId)
           ? { ...c, unreadCount: (c.unreadCount || 0) + 1, lastMessage: [{ content: msg.content }] } : c));
@@ -178,6 +179,18 @@ export default function MessagesPage() {
                   const isLastInTimeGroup = !nextMsg
                     || fmtTime(new Date(nextMsg.sentAt)) !== timeStr
                     || nextMsg.isCurrentUser !== msg.isCurrentUser;
+
+                  if (msg.messageType === 'SYSTEM') {
+                    const senderName = msg.sender?.name || msg.senderName || 'Someone';
+                    return (
+                      <div key={msg.id || msg.sentAt} className="flex items-center justify-center py-1">
+                        <span className="text-xs text-gray-400 bg-gray-100 px-3 py-1 rounded-full">
+                          {senderName} {msg.content}
+                        </span>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div key={msg.id || msg.sentAt} className={`flex gap-2 ${msg.isCurrentUser ? 'flex-row-reverse' : 'flex-row'}`}>
                       {!msg.isCurrentUser && (

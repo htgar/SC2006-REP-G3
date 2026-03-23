@@ -27,6 +27,11 @@ router.get('/organiser/mine',
   (req, res, next) => activityController.getMyActivities(req, res, next)
 );
 
+router.get('/participant/interests',
+  authMiddleware,
+  (req, res, next) => activityController.getMyInterests(req, res, next)
+);
+
 router.patch('/:id',
   authMiddleware,
   requireOrganiserRole,
