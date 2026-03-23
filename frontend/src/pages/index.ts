@@ -1,0 +1,12 @@
+export { default as LoginPage } from './LoginPage';
+export { default as RegisterPage } from './RegisterPage';
+export { default as HomePage } from './HomePage';
+export { default as ExplorePage } from './ExplorePage';
+export { default as ActivityDetailPage } from './ActivityDetailPage';
+export { default as MessagesPage } from './MessagesPage';
+export { default as NotificationsPage } from './NotificationsPage';
+export { default as SettingsPage } from './SettingsPage';
+export { default as CreateActivityPage } from './CreateActivityPage';
+export { default as EditActivityPage } from './EditActivityPage';
+export { default as MyActivitiesPage } from './MyActivitiesPage';
+export { default as AnalyticsDashboardPage } from './AnalyticsDashboardPage';

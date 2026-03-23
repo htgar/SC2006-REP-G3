@@ -1,0 +1,162 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { MapIcon, List } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { activityService, connectionService } from '../services';
+import { Activity } from '../types';
+import { ActivityCard } from '../components/activities/ActivityCard';
+import { ActivityMap } from '../components/activities/ActivityMap';
+import { FilterPanel, FilterState } from '../components/activities/FilterPanel';
+import { motion, AnimatePresence } from 'motion/react';
+import { ActivityDetailPanel } from './ActivityDetailPage';
+
+const defaultFilters: FilterState = {
+  category: 'All', planningArea: 'All', radiusKm: 'All',
+  hasInterestedNeighbours: false, sortBy: 'recent',
+};
+
+export default function ExplorePage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { user } = useAuth();
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<'map' | 'list'>('map');
+  const [showFilters, setShowFilters] = useState(false);
+  const [filters, setFilters] = useState<FilterState>({
+    ...defaultFilters,
+    sortBy: (searchParams.get('sortBy') as any) || 'recent',
+  });
+  const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
+  const [interestedIds, setInterestedIds] = useState<Set<string>>(new Set());
+
+  const search = searchParams.get('search') || '';
+
+  const fetchActivities = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: any = { limit: 100, sortBy: filters.sortBy };
+      if (filters.category !== 'All') params.category = filters.category.toUpperCase();
+      if (filters.planningArea !== 'All') params.planningArea = filters.planningArea;
+      if (filters.radiusKm !== 'All') params.radiusKm = parseFloat(filters.radiusKm);
+      if (filters.hasInterestedNeighbours) params.hasInterestedNeighbours = true;
+      const res = await activityService.browse(params);
+      let list = res.activities;
+      if (search) list = list.filter(a => a.title.toLowerCase().includes(search.toLowerCase()));
+      setActivities(list);
+      setTotal(res.total);
+    } finally { setLoading(false); }
+  }, [filters, search]);
+
+  useEffect(() => { fetchActivities(); }, [fetchActivities]);
+
+  const handleToggleInterest = async (activity: Activity) => {
+    try {
+      if (interestedIds.has(activity.id)) {
+        await connectionService.withdrawInterest(activity.id);
+        setInterestedIds(s => { const n = new Set(s); n.delete(activity.id); return n; });
+      } else {
+        await connectionService.expressInterest(activity.id);
+        setInterestedIds(s => new Set([...s, activity.id]));
+      }
+    } catch (err: any) {
+      if (!err.response?.status) console.error(err);
+    }
+  };
+
+  const handleMapSelect = (activity: Activity) => {
+    setSelectedActivity(activity);
+    setShowDetail(true);
+  };
+
+  return (
+    <div className="h-[calc(100vh-4rem)] flex overflow-hidden">
+      {/* Left sidebar */}
+      <div className="w-[380px] min-w-[320px] bg-white border-r flex flex-col">
+        <div className="p-4 border-b space-y-3">
+          <div className="flex gap-2">
+            {(['map','list'] as const).map(v => (
+              <button key={v} onClick={() => setView(v)}
+                className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg transition-colors text-sm font-medium ${
+                  view === v ? 'bg-[#5661f6] text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}>
+                {v === 'map' ? <MapIcon className="h-4 w-4" /> : <List className="h-4 w-4" />}
+                {v.charAt(0).toUpperCase() + v.slice(1)}
+              </button>
+            ))}
+          </div>
+          <FilterPanel filters={filters} onChange={setFilters} show={showFilters}
+            onToggle={() => setShowFilters(s => !s)} resultCount={activities.length} />
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+          {loading ? (
+            <div className="flex justify-center py-10">
+              <div className="w-7 h-7 border-4 border-[#5661f6] border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : activities.length === 0 ? (
+            <div className="text-center py-12 text-gray-400 text-sm">No activities found</div>
+          ) : activities.map(activity => (
+            <div key={activity.id}
+              onMouseEnter={() => setSelectedActivity(activity)}
+              className={`rounded-xl border overflow-hidden transition-all cursor-pointer ${
+                selectedActivity?.id === activity.id ? 'ring-2 ring-[#5661f6] shadow-md' : 'hover:shadow-sm'
+              }`}
+              onClick={() => { setSelectedActivity(activity); setShowDetail(true); }}
+            >
+              <div className="h-36 overflow-hidden relative bg-gray-100">
+                <img src={activity.imageUrl} alt={activity.title} className="w-full h-full object-cover"
+                  onError={e => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'; }} />
+                <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-medium bg-white/90 text-gray-700`}>
+                  {activity.category}
+                </span>
+              </div>
+              <div className="p-3 space-y-1">
+                <p className="font-semibold text-[14px] line-clamp-2 leading-snug">{activity.title}</p>
+                <p className="text-xs text-gray-500">📅 {new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</p>
+                <p className="text-xs text-gray-500">📍 {activity.neighbourhood}</p>
+                <p className="text-xs text-gray-500">👥 {activity.currentParticipants}/{activity.maxParticipants}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Main content */}
+      <div className="flex-1 overflow-hidden">
+        {view === 'map' ? (
+          <ActivityMap activities={activities} selectedActivity={selectedActivity}
+            onSelectActivity={handleMapSelect} onViewDetails={a => navigate(`/activities/${a.id}`)} />
+        ) : (
+          <div className="h-full overflow-y-auto p-6 bg-[#f5f5f7]">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {activities.map((activity, i) => (
+                <motion.div key={activity.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03 }}>
+                  <ActivityCard activity={activity}
+                    onSelect={() => navigate(`/activities/${activity.id}`)}
+                    isSelected={selectedActivity?.id === activity.id}
+                    isInterested={interestedIds.has(activity.id) || !!activity.isInterested}
+                    onToggleInterest={e => { e.stopPropagation(); handleToggleInterest(activity); }}
+                  />
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Detail panel modal */}
+      {showDetail && selectedActivity && (
+        <ActivityDetailPanel activity={selectedActivity}
+          isInterested={interestedIds.has(selectedActivity.id) || !!selectedActivity.isInterested}
+          onToggleInterest={() => handleToggleInterest(selectedActivity)}
+          onClose={() => setShowDetail(false)}
+          onViewFull={() => navigate(`/activities/${selectedActivity.id}`)}
+        />
+      )}
+    </div>
+  );
+}

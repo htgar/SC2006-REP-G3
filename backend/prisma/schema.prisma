@@ -1,0 +1,400 @@
+// GoJio Platform - Prisma Schema
+// Based on Class Diagram Entity Layer
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+// =====================================================================
+// ENUMS
+// =====================================================================
+
+enum UserRole {
+  PARTICIPANT
+  ORGANISER
+  ADMIN
+}
+
+enum ActivityCategory {
+  SPORTS
+  ARTS
+  CULTURE
+  FOOD
+  WELLNESS
+  EDUCATION
+  VOLUNTEERING
+  FAMILY
+  OTHER
+}
+
+enum ActivityStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+enum NotificationType {
+  MESSAGE
+  CONNECTION_REQUEST
+  REQUEST_ACCEPTED
+  REQUEST_DECLINED
+  INTEREST_MATCH
+  ACTIVITY_UPDATE
+  ACTIVITY_CANCELLED
+  SYSTEM
+}
+
+enum MessageType {
+  TEXT
+  SYSTEM
+}
+
+enum VisibilityLevel {
+  PUBLIC
+  NEIGHBOURS_ONLY
+  PRIVATE
+}
+
+enum MessagePermission {
+  EVERYONE
+  CONNECTIONS_ONLY
+  NOBODY
+}
+
+enum ConnectionType {
+  PRIVATE
+  GROUP
+}
+
+enum ConnectionStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum DataSourceType {
+  GOVERNMENT_API
+  USER_GENERATED
+}
+
+enum SyncStatus {
+  STARTED
+  SUCCESS
+  PARTIAL_SUCCESS
+  FAILED
+}
+
+// =====================================================================
+// USER MODELS
+// =====================================================================
+
+model User {
+  id                     Int               @id @default(autoincrement()) @map("user_id")
+  email                  String            @unique
+  name                   String
+  pwHash                 String            @map("pw_hash")
+  role                   UserRole          @default(PARTICIPANT)
+  planningArea           String            @map("planning_area")
+  profileVisibility      VisibilityLevel   @default(PUBLIC) @map("profile_visibility")
+  messagePermission      MessagePermission @default(EVERYONE) @map("message_permission")
+  locationSharingEnabled Boolean           @default(true) @map("location_sharing_enabled")
+  createdAt              DateTime          @default(now()) @map("created_at")
+  updatedAt              DateTime          @updatedAt @map("updated_at")
+
+  // Participant-specific fields
+  interestPreferences ActivityCategory[] @map("interest_preferences")
+
+  // Organiser-specific fields
+  organisationName String? @map("organisation_name")
+  isVerified       Boolean @default(false) @map("is_verified")
+
+  // Relations
+  activities           Activity[]
+  interests            Interest[]
+  sentRequests         ConnectionRequest[]   @relation("SentRequests")
+  receivedRequests     ConnectionRequest[]   @relation("ReceivedRequests")
+  connectionMemberships ConnectionMember[]
+  messages             Message[]
+  notifications        Notification[]
+  sessions             UserSession[]
+
+  latitude  Float?
+  longitude Float?
+
+  @@map("users")
+}
+
+// =====================================================================
+// ACTIVITY MODELS
+// =====================================================================
+
+model Activity {
+  id             Int              @id @default(autoincrement()) @map("activity_id")
+  title          String
+  description    String
+  category       ActivityCategory
+  address        String
+  latitude       Float
+  longitude      Float
+  startTime      DateTime         @map("start_time")
+  endTime        DateTime         @map("end_time")
+  externalLink   String?          @map("external_link")
+  status         ActivityStatus   @default(DRAFT)
+  dataSourceType DataSourceType   @default(USER_GENERATED) @map("data_source_type")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  organiserId Int  @map("organiser_id")
+  organiser   User @relation(fields: [organiserId], references: [id])
+
+  dataSourceId Int?        @map("data_source_id")
+  dataSource   DataSource? @relation(fields: [dataSourceId], references: [id])
+
+  images             ActivityImage[]
+  interests          Interest[]
+  connectionRequests ConnectionRequest[]
+  connections        Connection[]
+  analyticsSnapshots AnalyticsSnapshot[]
+  importRecord       ActivityImportRecord?
+
+  // TODO: Add PostGIS geography column for efficient spatial queries
+  // location Unsupported("geography(Point, 4326)")?
+
+  @@map("activities")
+}
+
+model ActivityImage {
+  id         Int    @id @default(autoincrement()) @map("image_id")
+  activityId Int    @map("activity_id")
+  imageUrl   String @map("image_url")
+  fileName   String @map("file_name")
+
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@map("activity_images")
+}
+
+// =====================================================================
+// INTEREST & CONNECTION MODELS
+// =====================================================================
+
+model Interest {
+  id            Int      @id @default(autoincrement()) @map("interest_id")
+  participantId Int      @map("participant_id")
+  activityId    Int      @map("activity_id")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  participant User     @relation(fields: [participantId], references: [id])
+  activity    Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, activityId])
+  @@map("interests")
+}
+
+model ConnectionRequest {
+  id              Int           @id @default(autoincrement()) @map("request_id")
+  senderId        Int           @map("sender_id")
+  receiverId      Int           @map("receiver_id")
+  activityId      Int           @map("activity_id")
+  personalMessage String?       @map("personal_message")
+  status          RequestStatus @default(PENDING)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  respondedAt     DateTime?     @map("responded_at")
+  expiresAt       DateTime      @map("expires_at")
+
+  sender   User     @relation("SentRequests", fields: [senderId], references: [id])
+  receiver User     @relation("ReceivedRequests", fields: [receiverId], references: [id])
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  connection Connection?
+
+  @@map("connection_requests")
+}
+
+model Connection {
+  id                   Int              @id @default(autoincrement()) @map("connection_id")
+  activityId           Int              @map("activity_id")
+  createdFromRequestId Int?             @unique @map("created_from_request_id")
+  connectionType       ConnectionType   @default(PRIVATE) @map("connection_type")
+  status               ConnectionStatus @default(ACTIVE)
+  createdAt            DateTime         @default(now()) @map("created_at")
+
+  activity           Activity           @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  createdFromRequest ConnectionRequest? @relation(fields: [createdFromRequestId], references: [id])
+
+  members  ConnectionMember[]
+  messages Message[]
+
+  @@map("connections")
+}
+
+model ConnectionMember {
+  id            Int       @id @default(autoincrement()) @map("connection_member_id")
+  connectionId  Int       @map("connection_id")
+  participantId Int       @map("participant_id")
+  joinedAt      DateTime  @default(now()) @map("joined_at")
+  leftAt        DateTime? @map("left_at")
+  isActive      Boolean   @default(true) @map("is_active")
+
+  connection  Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  participant User       @relation(fields: [participantId], references: [id])
+
+  @@unique([connectionId, participantId])
+  @@map("connection_members")
+}
+
+// =====================================================================
+// MESSAGING MODELS
+// =====================================================================
+
+model Message {
+  id           Int         @id @default(autoincrement()) @map("message_id")
+  connectionId Int         @map("connection_id")
+  senderId     Int         @map("sender_id")
+  content      String
+  sentAt       DateTime    @default(now()) @map("sent_at")
+  deliveredAt  DateTime?   @map("delivered_at")
+  messageType  MessageType @default(TEXT) @map("message_type")
+
+  connection Connection       @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  sender     User             @relation(fields: [senderId], references: [id])
+  receipts   MessageReceipt[]
+
+  @@map("messages")
+}
+
+model MessageReceipt {
+  id          Int       @id @default(autoincrement()) @map("receipt_id")
+  messageId   Int       @map("message_id")
+  recipientId Int       @map("recipient_id")
+  deliveredAt DateTime? @map("delivered_at")
+  readAt      DateTime? @map("read_at")
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, recipientId])
+  @@map("message_receipts")
+}
+
+// =====================================================================
+// NOTIFICATION MODEL
+// =====================================================================
+
+model Notification {
+  id                  Int              @id @default(autoincrement()) @map("noti_id")
+  recipientId         Int              @map("recipient_id")
+  type                NotificationType
+  title               String
+  description         String
+  relatedActivityId   Int?             @map("related_activity_id")
+  relatedConnectionId Int?             @map("related_connection_id")
+  relatedRequestId    Int?             @map("related_request_id")
+  relatedMessageId    Int?             @map("related_message_id")
+  isRead              Boolean          @default(false) @map("is_read")
+  createdAt           DateTime         @default(now()) @map("created_at")
+
+  recipient User @relation(fields: [recipientId], references: [id])
+
+  @@map("notifications")
+}
+
+// =====================================================================
+// SESSION MODEL
+// =====================================================================
+
+model UserSession {
+  id        String   @id @map("session_id")
+  userId    Int      @map("user_id")
+  issuedAt  DateTime @default(now()) @map("issued_at")
+  expiresAt DateTime @map("expires_at")
+  isActive  Boolean  @default(true) @map("is_active")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("user_sessions")
+}
+
+// =====================================================================
+// ANALYTICS MODEL
+// =====================================================================
+
+model AnalyticsSnapshot {
+  id              Int      @id @default(autoincrement()) @map("snapshot_id")
+  activityId      Int      @map("activity_id")
+  periodStart     DateTime @map("period_start")
+  periodEnd       DateTime @map("period_end")
+  viewCount       Int      @default(0) @map("view_count")
+  interestCount   Int      @default(0) @map("interest_count")
+  connectionCount Int      @default(0) @map("connection_count")
+  generatedAt     DateTime @default(now()) @map("generated_at")
+
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@map("analytics_snapshots")
+}
+
+// =====================================================================
+// DATA SYNC MODELS
+// =====================================================================
+
+model DataSource {
+  id         Int            @id @default(autoincrement()) @map("data_source_id")
+  type       DataSourceType
+  name       String
+  provider   String
+  baseUrl    String         @map("base_url")
+  lastSyncAt DateTime?      @map("last_sync_at")
+  isActive   Boolean        @default(true) @map("is_active")
+
+  activities    Activity[]
+  importRecords ActivityImportRecord[]
+  syncLogs      SyncLog[]
+
+  @@map("data_sources")
+}
+
+model ActivityImportRecord {
+  id             Int      @id @default(autoincrement()) @map("import_record_id")
+  activityId     Int      @unique @map("activity_id")
+  dataSourceId   Int      @map("data_source_id")
+  externalItemId String   @map("external_item_id")
+  lastImportedAt DateTime @default(now()) @map("last_imported_at")
+  isCurrent      Boolean  @default(true) @map("is_current")
+
+  activity   Activity   @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  dataSource DataSource @relation(fields: [dataSourceId], references: [id])
+
+  @@map("activity_import_records")
+}
+
+model SyncLog {
+  id             Int        @id @default(autoincrement()) @map("sync_log_id")
+  dataSourceId   Int        @map("data_source_id")
+  startedAt      DateTime   @default(now()) @map("started_at")
+  endedAt        DateTime?  @map("ended_at")
+  status         SyncStatus @default(STARTED)
+  recordsAdded   Int        @default(0) @map("records_added")
+  recordsUpdated Int        @default(0) @map("records_updated")
+  errorSummary   String?    @map("error_summary")
+
+  dataSource DataSource @relation(fields: [dataSourceId], references: [id])
+
+  @@map("sync_logs")
+}

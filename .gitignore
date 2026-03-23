@@ -1,0 +1,35 @@
+.DS_Store
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Environment files — match root and any subdirectory
+.env
+**/.env
+.env.local
+**/.env.local
+.env.*.local
+**/.env.*.local
+
+# Secrets and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.cert
+*.crt
+
+# Prisma generated client
+**/.prisma/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Upload directory
+backend/uploads/

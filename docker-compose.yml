@@ -1,0 +1,59 @@
+# Docker Compose for GoJio Local Development
+version: '3.8'
+
+services:
+  postgres:
+    image: postgis/postgis:15-3.3
+    container_name: gojio-postgres
+    environment:
+      POSTGRES_USER: gojio
+      POSTGRES_PASSWORD: gojio_password
+      POSTGRES_DB: gojio_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gojio -d gojio_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: gojio-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: gojio-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgresql://gojio:gojio_password@postgres:5432/gojio_db?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: gojio-dev-secret-change-in-production
+      JWT_EXPIRES_IN: 30m
+      PORT: 3001
+      NODE_ENV: development
+      FRONTEND_URL: http://localhost:5173
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+      - backend_uploads:/app/uploads
+    command: npm run dev
+
+volumes:
+  postgres_data:
+  redis_data:
+  backend_uploads:
