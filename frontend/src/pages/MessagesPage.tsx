@@ -39,7 +39,7 @@ export default function MessagesPage() {
     setActiveConv(conv);
     joinConversation(String(conv.id));
     const res = await messageService.getMessages(String(conv.id));
-    setMessages((res.messages || []).map((m: any) => ({ ...m, isCurrentUser: m.senderId === user?.id })));
+    setMessages((res.messages || []).map((m: any) => ({ ...m, isCurrentUser: String(m.senderId) === String(user?.id) })));
     await messageService.markAsRead(String(conv.id));
     setConversations(cs => cs.map(c => c.id === conv.id ? { ...c, unreadCount: 0 } : c));
   }, [joinConversation, user]);
@@ -60,7 +60,7 @@ export default function MessagesPage() {
     if (!socket || !activeConv) return;
     const handler = (msg: any) => {
       if (String(msg.connectionId) === String(activeConv.id)) {
-        setMessages(prev => [...prev, { ...msg, isCurrentUser: msg.senderId === user?.id }]);
+        setMessages(prev => [...prev, { ...msg, isCurrentUser: String(msg.senderId) === String(user?.id) }]);
         messageService.markAsRead(String(activeConv.id));
       } else {
         setConversations(cs => cs.map(c => String(c.id) === String(msg.connectionId)
@@ -172,22 +172,29 @@ export default function MessagesPage() {
             <ScrollArea className="flex-1 p-4">
               <div className="space-y-3 max-w-2xl mx-auto">
                 {messages.length === 0 && <p className="text-center text-gray-400 text-sm py-8">No messages yet. Say hello!</p>}
-                {messages.map((msg: any) => (
-                  <div key={msg.id || msg.sentAt} className={`flex gap-2 ${msg.isCurrentUser ? 'flex-row-reverse' : 'flex-row'}`}>
-                    {!msg.isCurrentUser && (
-                      <div className="w-8 h-8 rounded-full bg-[#5661f6]/20 flex items-center justify-center text-xs font-semibold text-[#5661f6] flex-shrink-0">
-                        {(msg.sender?.name || msg.senderName || '?')[0]}
+                {messages.map((msg: any, i: number) => {
+                  const timeStr = fmtTime(new Date(msg.sentAt));
+                  const nextMsg = messages[i + 1];
+                  const isLastInTimeGroup = !nextMsg
+                    || fmtTime(new Date(nextMsg.sentAt)) !== timeStr
+                    || nextMsg.isCurrentUser !== msg.isCurrentUser;
+                  return (
+                    <div key={msg.id || msg.sentAt} className={`flex gap-2 ${msg.isCurrentUser ? 'flex-row-reverse' : 'flex-row'}`}>
+                      {!msg.isCurrentUser && (
+                        <div className="w-8 h-8 rounded-full bg-[#5661f6]/20 flex items-center justify-center text-xs font-semibold text-[#5661f6] flex-shrink-0">
+                          {(msg.sender?.name || msg.senderName || '?')[0]}
+                        </div>
+                      )}
+                      <div className={`flex flex-col max-w-[70%] ${msg.isCurrentUser ? 'items-end' : 'items-start'}`}>
+                        {!msg.isCurrentUser && <span className="text-xs text-gray-500 mb-1 px-1">{msg.sender?.name || msg.senderName}</span>}
+                        <div className={`rounded-2xl px-3.5 py-2 text-sm ${msg.isCurrentUser ? 'bg-[#5661f6] text-white' : 'bg-gray-100 text-gray-900'}`}>
+                          {msg.content}
+                        </div>
+                        {isLastInTimeGroup && <span className="text-xs text-gray-400 mt-1 px-1">{timeStr}</span>}
                       </div>
-                    )}
-                    <div className={`flex flex-col max-w-[70%] ${msg.isCurrentUser ? 'items-end' : 'items-start'}`}>
-                      {!msg.isCurrentUser && <span className="text-xs text-gray-500 mb-1 px-1">{msg.sender?.name || msg.senderName}</span>}
-                      <div className={`rounded-2xl px-3.5 py-2 text-sm ${msg.isCurrentUser ? 'bg-[#5661f6] text-white' : 'bg-gray-100 text-gray-900'}`}>
-                        {msg.content}
-                      </div>
-                      <span className="text-xs text-gray-400 mt-1 px-1">{fmtTime(new Date(msg.sentAt))}</span>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 <div ref={messagesEndRef} />
               </div>
             </ScrollArea>
