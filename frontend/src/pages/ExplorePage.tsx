@@ -43,6 +43,8 @@ export default function ExplorePage() {
   const [showSportsSG, setShowSportsSG] = useState(false);
   const [showWeather, setShowWeather] = useState(false);
   const [weather, setWeather] = useState<any>(null);
+  const [uvIndex, setUvIndex] = useState<number | null>(null);
+  const [psiRegions, setPsiRegions] = useState<Record<string, number> | null>(null);
 
   const search = searchParams.get('search') || '';
 
@@ -65,10 +67,12 @@ export default function ExplorePage() {
   useEffect(() => { fetchActivities(); }, [fetchActivities]);
 
   useEffect(() => {
-    fetch('https://api-open.data.gov.sg/v2/real-time/api/twenty-four-hr-forecast')
-      .then(r => r.json())
-      .then(json => { if (json?.data?.records?.[0]) setWeather(json.data.records[0]); })
-      .catch(() => {});
+    fetch('/api/map-layers/weather')
+      .then(r => r.json()).then(d => { if (d) setWeather(d); }).catch(() => {});
+    fetch('/api/map-layers/uv')
+      .then(r => r.json()).then(d => { if (d?.value != null) setUvIndex(d.value); }).catch(() => {});
+    fetch('/api/map-layers/psi')
+      .then(r => r.json()).then(d => { if (d?.regions) setPsiRegions(d.regions); }).catch(() => {});
   }, []);
 
   const handleToggleInterest = async (activity: Activity) => {
@@ -216,6 +220,44 @@ export default function ExplorePage() {
                       <span>💧 {weather.general?.relativeHumidity?.low}–{weather.general?.relativeHumidity?.high}%</span>
                       <span>💨 {weather.general?.wind?.direction} {weather.general?.wind?.speed?.low}–{weather.general?.wind?.speed?.high} km/h</span>
                     </div>
+                    {psiRegions && (
+                      <div>
+                        <p className="text-xs text-gray-500 mb-1">🌫️ PSI (24-hr)</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(['north','south','east','west','central'] as const).map(region => {
+                            const val = psiRegions[region];
+                            if (val == null) return null;
+                            const color =
+                              val <= 50  ? 'bg-green-100 text-green-700' :
+                              val <= 100 ? 'bg-yellow-100 text-yellow-700' :
+                              val <= 200 ? 'bg-orange-100 text-orange-700' :
+                              val <= 300 ? 'bg-red-100 text-red-700' :
+                                           'bg-purple-100 text-purple-700';
+                            return (
+                              <span key={region} className={`text-xs font-semibold px-2 py-0.5 rounded-full capitalize ${color}`}>
+                                {region[0].toUpperCase()}: {val}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    {uvIndex !== null && (() => {
+                      const [label, color] =
+                        uvIndex <= 2 ? ['Low', 'bg-green-100 text-green-700'] :
+                        uvIndex <= 5 ? ['Moderate', 'bg-yellow-100 text-yellow-700'] :
+                        uvIndex <= 7 ? ['High', 'bg-orange-100 text-orange-700'] :
+                        uvIndex <= 10 ? ['Very High', 'bg-red-100 text-red-700'] :
+                                        ['Extreme', 'bg-purple-100 text-purple-700'];
+                      return (
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-gray-500">☀️ UV Index</span>
+                          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${color}`}>
+                            {uvIndex} · {label}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     {/* Time periods */}
                     {weather.periods?.length > 0 && (
                       <>

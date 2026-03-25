@@ -7,7 +7,8 @@ import { Router, Request, Response, NextFunction } from 'express';
 const router = Router();
 
 interface Cache { data: any; fetchedAt: number }
-const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
+const CACHE_TTL = 24 * 60 * 60 * 1000;      // 24 hours — for static GeoJSON
+const REALTIME_TTL = 10 * 60 * 1000;         // 10 minutes — for live weather data
 
 const cache: Record<string, Cache> = {};
 
@@ -61,6 +62,40 @@ router.get('/sportssg', async (_req: Request, res: Response, next: NextFunction)
   } catch (err) {
     next(err);
   }
+});
+
+async function fetchRealtime(key: string, url: string): Promise<any> {
+  const now = Date.now();
+  if (cache[key] && now - cache[key].fetchedAt < REALTIME_TTL) return cache[key].data;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`data.gov.sg returned ${res.status}`);
+  const json = await res.json();
+  cache[key] = { data: json, fetchedAt: now };
+  return json;
+}
+
+router.get('/weather', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const json = await fetchRealtime('weather', 'https://api-open.data.gov.sg/v2/real-time/api/twenty-four-hr-forecast');
+    res.json(json?.data?.records?.[0] ?? null);
+  } catch (err) { next(err); }
+});
+
+router.get('/uv', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const json = await fetchRealtime('uv', 'https://api-open.data.gov.sg/v2/real-time/api/uv');
+    const value = json?.data?.records?.[0]?.index?.[0]?.value ?? null;
+    res.json({ value });
+  } catch (err) { next(err); }
+});
+
+router.get('/psi', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const json = await fetchRealtime('psi', 'https://api-open.data.gov.sg/v2/real-time/api/psi');
+    const readings = json?.data?.items?.[0]?.readings;
+    const regional = readings?.psi_twenty_four_hourly ?? readings?.psi_three_hourly ?? null;
+    res.json({ regions: regional });
+  } catch (err) { next(err); }
 });
 
 export default router;
