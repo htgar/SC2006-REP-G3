@@ -97,11 +97,13 @@ export class AnalyticsService {
           _sum: { viewCount: true },
         });
         return {
-          ...a,
+          activityId: a.id,
+          activityTitle: a.title,
+          status: a.status,
+          createdAt: a.createdAt,
           totalViews: viewAgg._sum.viewCount || 0,
           interestedCount: a._count.interests,
           connectionsFormed: a._count.connections,
-          _count: undefined,
         };
       })
     );
