@@ -276,10 +276,6 @@ export default function ActivityDetailPage() {
                           )}
                         </div>
                       ))}
-                      <button onClick={() => connectionService.broadcastRequest(activityId!, "Hey neighbours! Want to join this activity together?")}
-                        className="w-full py-2 border border-[#5661f6] text-[#5661f6] rounded-xl text-sm font-medium hover:bg-[#5661f6]/5 transition-colors">
-                        Broadcast to all interested neighbours
-                      </button>
                     </div>
                   )}
                 </motion.div>
