@@ -236,7 +236,7 @@ export class ConnectionService {
     // Fetch existing request statuses so the UI can reflect them
     const sentRequests = await this.prisma.connectionRequest.findMany({
       where: { senderId: participantId, activityId },
-      select: { receiverId: true, status: true },
+      select: { id: true, receiverId: true, status: true },
     });
     const receivedRequests = await this.prisma.connectionRequest.findMany({
       where: { receiverId: participantId, activityId },
@@ -244,7 +244,7 @@ export class ConnectionService {
     });
 
     const requestStatusMap = new Map<number, { status: string; requestId?: number }>();
-    sentRequests.forEach((r: any) => requestStatusMap.set(r.receiverId, { status: r.status }));
+    sentRequests.forEach((r: any) => requestStatusMap.set(r.receiverId, { status: r.status, requestId: r.id }));
     receivedRequests.forEach((r: any) => {
       const existing = requestStatusMap.get(r.senderId);
       // If both sent requests (mutual pending), prioritise the received one so the viewer can accept
@@ -391,6 +391,23 @@ export class ConnectionService {
     return this.prisma.connectionRequest.update({
       where: { id: requestId },
       data: { status: RequestStatus.DECLINED, respondedAt: new Date() },
+    });
+  }
+
+  /**
+   * Cancel (withdraw) a sent connection request — sender only, while still PENDING
+   */
+  async cancelRequest(requestId: number, senderId: number): Promise<any> {
+    const request = await this.prisma.connectionRequest.findUnique({ where: { id: requestId } });
+    if (!request) throw new NotFoundError('Connection request');
+    if (request.senderId !== senderId) throw new AuthorizationError();
+    if (request.status !== RequestStatus.PENDING) {
+      throw new ValidationError('This request has already been processed');
+    }
+
+    return this.prisma.connectionRequest.update({
+      where: { id: requestId },
+      data: { status: RequestStatus.CANCELLED },
     });
   }
 

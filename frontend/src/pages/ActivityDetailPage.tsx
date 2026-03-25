@@ -129,9 +129,16 @@ export default function ActivityDetailPage() {
     if (!activityId) return;
     setSendingRequest(true);
     try {
-      await connectionService.sendRequest(neighbourId, activityId, `Hey! I'm interested in "${activity?.title}". Want to join together?`);
-      setNeighbours(ns => ns.map(n => String(n.participantId) === String(neighbourId) ? { ...n, requestStatus: 'PENDING' } : n));
+      const req = await connectionService.sendRequest(neighbourId, activityId, `Hey! I'm interested in "${activity?.title}". Want to join together?`);
+      setNeighbours(ns => ns.map(n => String(n.participantId) === String(neighbourId) ? { ...n, requestStatus: 'PENDING', requestId: req.id } : n));
     } catch { /* silently handle if already sent */ } finally { setSendingRequest(false); }
+  };
+
+  const handleCancelRequest = async (requestId: string, neighbourId: string) => {
+    try {
+      await connectionService.cancelRequest(requestId);
+      setNeighbours(ns => ns.map(n => String(n.participantId) === String(neighbourId) ? { ...n, requestStatus: null, requestId: null } : n));
+    } catch (err: any) { console.error(err); }
   };
 
   const handleAcceptRequest = async (requestId: string, participantId: string) => {
@@ -259,9 +266,10 @@ export default function ActivityDetailPage() {
                               ✓ Connected
                             </span>
                           ) : n.requestStatus === 'PENDING' ? (
-                            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-500 text-xs rounded-lg font-medium">
-                              Request Sent
-                            </span>
+                            <button onClick={() => handleCancelRequest(String(n.requestId), String(n.participantId))}
+                              className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-500 text-xs rounded-lg hover:bg-red-50 hover:text-red-500 transition-colors">
+                              Request Sent · Withdraw
+                            </button>
                           ) : n.requestStatus === 'received_PENDING' ? (
                             <button onClick={() => handleAcceptRequest(String(n.requestId), String(n.participantId))}
                               className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-500 text-white text-xs rounded-lg hover:bg-orange-600 transition-colors">

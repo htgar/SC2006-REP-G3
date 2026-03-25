@@ -59,6 +59,9 @@ router.post('/requests/:requestId/accept', (req, res, next) =>
 router.post('/requests/:requestId/decline', (req, res, next) =>
   connectionController.declineRequest(req, res, next)
 );
+router.delete('/requests/:requestId', (req, res, next) =>
+  connectionController.cancelRequest(req, res, next)
+);
 
 // Connections list
 router.get('/', (req, res, next) => connectionController.getConnections(req, res, next));

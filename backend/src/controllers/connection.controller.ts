@@ -203,6 +203,15 @@ export class ConnectionController {
     } catch (err) { next(err); }
   }
 
+  /** Cancel a sent connection request (sender only, while PENDING) */
+  async cancelRequest(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const requestId = parseInt(req.params.requestId);
+      const request = await connectionService.cancelRequest(requestId, req.user!.userId);
+      res.json(request);
+    } catch (err) { next(err); }
+  }
+
   /** Get pending requests for current user */
   async getPendingRequests(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {

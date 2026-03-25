@@ -47,6 +47,11 @@ export const connectionService = {
     return res.data;
   },
 
+  async cancelRequest(requestId: string) {
+    const res = await apiClient.delete(`/connections/requests/${requestId}`);
+    return res.data;
+  },
+
   async getConnections() {
     const res = await apiClient.get('/connections');
     return res.data;
