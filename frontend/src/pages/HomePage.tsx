@@ -1,8 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin, Calendar, Clock, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { activityService, connectionService } from '../services';
+import { activityService } from '../services';
 import { Activity } from '../types';
 
 const getCatColor = (cat: string) => ({
@@ -71,12 +71,17 @@ export default function HomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [allActivities, setAllActivities] = useState<Activity[]>([]);
-  const [interestedIds, setInterestedIds] = useState<Set<string>>(new Set());
+  const [bookedActivities, setBookedActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    activityService.browse({ limit: 50 }).then(res => {
+    Promise.all([
+      activityService.browse({ limit: 50 }),
+      activityService.getMyInterests().catch(() => []),
+    ]).then(([res, interests]) => {
       setAllActivities(res.activities);
+      const now = new Date();
+      setBookedActivities((interests as Activity[]).filter(a => new Date(a.date) >= now));
       setLoading(false);
     }).catch(() => setLoading(false));
   }, []);
@@ -84,7 +89,7 @@ export default function HomePage() {
   const handleActivityClick = (activity: Activity) =>
     navigate(`/activities/${activity.id}`);
 
-  const bookedEvents = allActivities.filter(a => interestedIds.has(a.id) || a.isInterested).slice(0, 3);
+  const bookedEvents = bookedActivities.slice(0, 3);
   const popularEvents = [...allActivities].sort((a, b) => b.currentParticipants - a.currentParticipants).slice(0, 3);
   const upcomingEvents = [...allActivities].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).slice(0, 3);
 
