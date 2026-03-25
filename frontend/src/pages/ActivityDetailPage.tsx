@@ -190,7 +190,7 @@ export default function ActivityDetailPage() {
                 {[
                   { icon: Calendar, label: 'Date', value: fmtDate(activity.date) },
                   { icon: Clock, label: 'Time', value: `${fmtTime(activity.startTime)} – ${fmtTime(activity.endTime)}` },
-                  { icon: MapPin, label: 'Location', value: activity.location + (activity.neighbourhood ? ` · ${activity.neighbourhood}` : '') },
+                  { icon: MapPin, label: 'Location', value: activity.location },
                   { icon: Users, label: 'Participants', value: `${activity.currentParticipants} / ${activity.maxParticipants} going${spotsLeft > 0 ? ` · ${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} left` : ' · Full'}` },
                 ].map(({ icon: Icon, label, value }) => (
                   <div key={label} className="flex items-start gap-3">

@@ -202,7 +202,7 @@ export const ActivityMap: React.FC<Props> = ({
             onerror="this.src='https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=400'"/>
           <div style="padding:10px">
             <p style="font-weight:600;font-size:13px;margin:0 0 4px;line-height:1.3">${activity.title}</p>
-            <p style="font-size:11px;color:#6b7280;margin:0 0 6px">📍 ${activity.neighbourhood}</p>
+            <p style="font-size:11px;color:#6b7280;margin:0 0 6px">📍 ${activity.location}</p>
             <p style="font-size:11px;color:#374151;margin:0 0 8px">
               📅 ${new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}
               &nbsp;•&nbsp;${p2(activity.startTime)} – ${p2(activity.endTime)}<br/>
@@ -219,7 +219,9 @@ export const ActivityMap: React.FC<Props> = ({
       const marker = L.marker([activity.coordinates.lat, activity.coordinates.lng], { icon })
         .addTo(mapInstance.current!)
         .on('click', () => onSelectActivity(activity))
-        .bindPopup(popup, { maxWidth: 280 });
+        .on('mouseover', function(this: L.Marker) { this.openPopup(); })
+        .on('mouseout', function(this: L.Marker) { this.closePopup(); })
+        .bindPopup(popup, { maxWidth: 280, closeButton: false, autoPan: false });
 
       if (isSelected) {
         marker.openPopup();
