@@ -35,6 +35,14 @@ router.get('/neighbours/:activityId', (req, res, next) =>
   connectionController.findNeighbours(req, res, next)
 );
 
+// Organiser: participants + direct chat
+router.get('/participants/:activityId', (req, res, next) =>
+  connectionController.getActivityParticipants(req, res, next)
+);
+router.post('/direct', (req, res, next) =>
+  connectionController.startDirectChat(req, res, next)
+);
+
 // Connection requests
 router.post('/requests', validateBody(sendRequestSchema), (req, res, next) =>
   connectionController.sendRequest(req, res, next)

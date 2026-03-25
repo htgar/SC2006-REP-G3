@@ -46,11 +46,11 @@ export default function MessagesPage() {
   }, [joinConversation, user]);
 
   useEffect(() => {
-    if (connectionId && conversations.length > 0) {
+    if (connectionId && conversations.length > 0 && String(activeConv?.id) !== connectionId) {
       const conv = conversations.find(c => String(c.id) === connectionId);
       if (conv) openConversation(conv);
     }
-  }, [connectionId, conversations, openConversation]);
+  }, [connectionId, conversations, openConversation, activeConv]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -61,7 +61,11 @@ export default function MessagesPage() {
     if (!socket || !activeConv) return;
     const handler = (msg: any) => {
       if (String(msg.connectionId) === String(activeConv.id)) {
-        setMessages(prev => [...prev, { ...msg, isCurrentUser: String(msg.senderId) === String(user?.id) }]);
+        setMessages(prev => {
+          const incomingId = msg.id ?? msg.messageId;
+          if (incomingId && prev.some(m => (m.id ?? m.messageId) === incomingId)) return prev;
+          return [...prev, { ...msg, isCurrentUser: String(msg.senderId) === String(user?.id) }];
+        });
         messageService.markAsRead(String(activeConv.id)).then(() => refreshBadges());
       } else {
         setConversations(cs => cs.map(c => String(c.id) === String(msg.connectionId)
@@ -79,7 +83,10 @@ export default function MessagesPage() {
     setMessageText('');
     try {
       const msg = await messageService.sendMessage(String(activeConv.id), content);
-      setMessages(prev => [...prev, { ...msg, isCurrentUser: true }]);
+      setMessages(prev => {
+        if (prev.some(m => (m.id ?? m.messageId) === msg.id)) return prev;
+        return [...prev, { ...msg, isCurrentUser: true }];
+      });
     } catch (err) { setMessageText(content); }
   };
 

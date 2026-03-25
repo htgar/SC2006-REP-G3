@@ -5,7 +5,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { connectionService } from '../services/connection.service';
 import { notificationService } from '../services/notification.service';
-import { notificationService as ns } from '../services/notification.service';
 import { io } from '../index';
 import { emitNotification, emitConnectionRequest, emitConnectionResponse, emitBadgeUpdate } from '../websocket';
 import prisma from '../utils/prisma';
@@ -65,6 +64,26 @@ export class ConnectionController {
       const radiusKm = req.query.radiusKm ? parseFloat(req.query.radiusKm as string) : undefined;
       const neighbours = await connectionService.findNeighbours(req.user!.userId, activityId, radiusKm);
       res.json(neighbours);
+    } catch (err) { next(err); }
+  }
+
+  /** Organiser: get participants with real names */
+  async getActivityParticipants(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const activityId = parseInt(req.params.activityId);
+      const participants = await connectionService.getActivityParticipants(req.user!.userId, activityId);
+      res.json(participants);
+    } catch (err) { next(err); }
+  }
+
+  /** Organiser: start direct private chat with a participant */
+  async startDirectChat(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { participantId, activityId } = req.body;
+      const result = await connectionService.startDirectChat(
+        req.user!.userId, parseInt(participantId), parseInt(activityId)
+      );
+      res.json(result);
     } catch (err) { next(err); }
   }
 

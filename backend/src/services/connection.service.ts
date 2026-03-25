@@ -139,6 +139,58 @@ export class ConnectionService {
   }
 
   /**
+   * Organiser: get participants who expressed interest in their activity (with real names)
+   */
+  async getActivityParticipants(organiserId: number, activityId: number): Promise<any[]> {
+    const activity = await this.prisma.activity.findUnique({
+      where: { id: activityId },
+      select: { organiserId: true },
+    });
+    if (!activity || activity.organiserId !== organiserId) {
+      throw new AuthorizationError();
+    }
+    const interests = await this.prisma.interest.findMany({
+      where: { activityId, isActive: true, participantId: { not: organiserId } },
+      include: { participant: { select: { id: true, name: true, planningArea: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return interests.map((i: any) => ({
+      participantId: i.participantId,
+      name: i.participant.name,
+      planningArea: i.participant.planningArea,
+      interestedSince: i.createdAt,
+    }));
+  }
+
+  /**
+   * Organiser: open a private chat directly with a participant (no request/accept flow)
+   */
+  async startDirectChat(organiserId: number, participantId: number, activityId: number): Promise<{ connectionId: number }> {
+    // Reuse existing PRIVATE connection if one already exists for these two members
+    const existing = await this.prisma.connection.findFirst({
+      where: {
+        activityId,
+        connectionType: ConnectionType.PRIVATE,
+        status: 'ACTIVE',
+        AND: [
+          { members: { some: { participantId: organiserId, isActive: true } } },
+          { members: { some: { participantId, isActive: true } } },
+        ],
+      },
+    });
+    if (existing) return { connectionId: existing.id };
+
+    const connection = await this.prisma.connection.create({
+      data: {
+        activityId,
+        connectionType: ConnectionType.PRIVATE,
+        members: { create: [{ participantId: organiserId }, { participantId }] },
+      },
+    });
+    return { connectionId: connection.id };
+  }
+
+  /**
    * Check if user is interested in activity
    */
   async isInterested(participantId: number, activityId: number): Promise<boolean> {

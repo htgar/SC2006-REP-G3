@@ -51,4 +51,14 @@ export const connectionService = {
     const res = await apiClient.get('/connections');
     return res.data;
   },
+
+  async getActivityParticipants(activityId: string) {
+    const res = await apiClient.get(`/connections/participants/${activityId}`);
+    return res.data;
+  },
+
+  async startDirectChat(participantId: string, activityId: string): Promise<{ connectionId: number }> {
+    const res = await apiClient.post('/connections/direct', { participantId, activityId });
+    return res.data;
+  },
 };

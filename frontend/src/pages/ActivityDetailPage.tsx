@@ -68,6 +68,8 @@ export default function ActivityDetailPage() {
   const [loading, setLoading] = useState(true);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [sendingRequest, setSendingRequest] = useState(false);
+  const [participants, setParticipants] = useState<any[]>([]);
+  const [messagingParticipant, setMessagingParticipant] = useState<string | null>(null);
 
   useEffect(() => {
     if (!activityId) return;
@@ -78,6 +80,10 @@ export default function ActivityDetailPage() {
       setActivity(act);
       setIsInterested(interested);
       if (interested) connectionService.findNeighbours(activityId).then(setNeighbours).catch(() => {});
+      // Load participants for organiser view
+      if (user && String(act.organiserId) === String(user.id)) {
+        connectionService.getActivityParticipants(activityId).then(setParticipants).catch(() => {});
+      }
     }).finally(() => setLoading(false));
   }, [activityId, user]);
 
@@ -111,6 +117,15 @@ export default function ActivityDetailPage() {
       await connectionService.acceptRequest(requestId);
       setNeighbours(ns => ns.map(n => String(n.participantId) === String(participantId) ? { ...n, requestStatus: 'ACCEPTED' } : n));
     } catch (err: any) { console.error(err); }
+  };
+
+  const handleMessageParticipant = async (participantId: string) => {
+    if (!activityId) return;
+    setMessagingParticipant(participantId);
+    try {
+      const { connectionId } = await connectionService.startDirectChat(participantId, activityId);
+      navigate(`/messages/${connectionId}`);
+    } catch (err) { console.error(err); } finally { setMessagingParticipant(null); }
   };
 
   const handleDelete = async () => {
@@ -268,6 +283,37 @@ export default function ActivityDetailPage() {
                     className="w-full flex items-center justify-center gap-2 py-2.5 bg-red-50 border border-red-200 text-red-600 rounded-xl text-sm hover:bg-red-100 transition-colors">
                     <Trash className="h-4 w-4" /> Delete Activity
                   </button>
+
+                  {/* Participants list */}
+                  <hr />
+                  <h3 className="font-semibold text-sm">
+                    Participants ({participants.length})
+                  </h3>
+                  {participants.length === 0 ? (
+                    <p className="text-xs text-gray-400">No one has registered interest yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {participants.map((p: any) => (
+                        <div key={p.participantId} className="flex items-center justify-between gap-2 p-2 bg-gray-50 rounded-xl">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-[#5661f6]/20 flex items-center justify-center text-[#5661f6] text-xs font-semibold flex-shrink-0">
+                              {p.name?.[0] || '?'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium truncate">{p.name}</p>
+                              <p className="text-xs text-gray-400 truncate">{p.planningArea}</p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => handleMessageParticipant(String(p.participantId))}
+                            disabled={messagingParticipant === String(p.participantId)}
+                            className="flex items-center gap-1 px-2.5 py-1.5 bg-[#5661f6] text-white text-xs rounded-lg hover:bg-[#4551e6] transition-colors disabled:opacity-60 flex-shrink-0">
+                            <MessageSquare className="h-3 w-3" /> Message
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </>
               ) : (
                 <>

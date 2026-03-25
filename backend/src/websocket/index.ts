@@ -38,7 +38,8 @@ export function initializeWebSocket(io: Server): void {
     socket.join(`user:${userId}`);
 
     // Join conversation room
-    socket.on('join:conversation', async (connectionId: number) => {
+    socket.on('join:conversation', async (rawId: any) => {
+      const connectionId = parseInt(String(rawId));
       try {
         await messageService.assertMembership(connectionId, userId);
         socket.join(`conversation:${connectionId}`);
@@ -49,19 +50,20 @@ export function initializeWebSocket(io: Server): void {
     });
 
     // Leave conversation room
-    socket.on('leave:conversation', (connectionId: number) => {
-      socket.leave(`conversation:${connectionId}`);
+    socket.on('leave:conversation', (rawId: any) => {
+      socket.leave(`conversation:${parseInt(String(rawId))}`);
     });
 
     // Send message via WebSocket (alternative to REST)
-    socket.on('message:send', async (data: { connectionId: number; content: string }) => {
+    socket.on('message:send', async (data: { connectionId: any; content: string }) => {
+      const connectionId = parseInt(String(data.connectionId));
       try {
-        const message = await messageService.sendMessage(data.connectionId, userId, data.content);
+        const message = await messageService.sendMessage(connectionId, userId, data.content);
 
         // Emit to all room members
-        io.to(`conversation:${data.connectionId}`).emit('message:new', {
+        io.to(`conversation:${connectionId}`).emit('message:new', {
           messageId: message.id,
-          connectionId: data.connectionId,
+          connectionId,
           senderId: message.senderId,
           senderName: message.sender?.name,
           senderPlanningArea: message.sender?.planningArea,
@@ -71,19 +73,20 @@ export function initializeWebSocket(io: Server): void {
         });
 
         // Confirm delivery to sender
-        socket.emit('message:sent', { tempId: data.connectionId, messageId: message.id });
+        socket.emit('message:sent', { tempId: connectionId, messageId: message.id });
       } catch (err: any) {
         socket.emit('error', { message: err.message || 'Failed to send message' });
       }
     });
 
     // Mark messages as read
-    socket.on('message:read', async (data: { connectionId: number }) => {
+    socket.on('message:read', async (data: { connectionId: any }) => {
+      const connectionId = parseInt(String(data.connectionId));
       try {
-        await messageService.markAsRead(data.connectionId, userId);
+        await messageService.markAsRead(connectionId, userId);
         // Notify sender of read receipt
-        socket.to(`conversation:${data.connectionId}`).emit('message:read', {
-          connectionId: data.connectionId,
+        socket.to(`conversation:${connectionId}`).emit('message:read', {
+          connectionId,
           readBy: userId,
           readAt: new Date(),
         });
@@ -94,10 +97,12 @@ export function initializeWebSocket(io: Server): void {
     });
 
     // Typing indicators
-    socket.on('typing:start', (connectionId: number) => {
+    socket.on('typing:start', (rawId: any) => {
+      const connectionId = parseInt(String(rawId));
       socket.to(`conversation:${connectionId}`).emit('typing:start', { userId, connectionId });
     });
-    socket.on('typing:stop', (connectionId: number) => {
+    socket.on('typing:stop', (rawId: any) => {
+      const connectionId = parseInt(String(rawId));
       socket.to(`conversation:${connectionId}`).emit('typing:stop', { userId, connectionId });
     });
 
