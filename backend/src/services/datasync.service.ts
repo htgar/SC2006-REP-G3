@@ -31,6 +31,13 @@ const DATA_SOURCES = [
     resourceId: '5a45245e-a6e3-4b00-9c1b-5a1a0c3c1b1b',
     category: ActivityCategory.OTHER,
   },
+  {
+    name: 'SG Culture Pass',
+    provider: 'National Arts Council',
+    baseUrl: 'https://www.sgculturepass.gov.sg',
+    resourceId: 'sgculturepass-scrape',
+    category: ActivityCategory.CULTURE,
+  },
 ];
 
 // Singapore bounding box defaults
@@ -213,6 +220,10 @@ export class DataSyncService {
    * Returns normalised records
    */
   private async fetchFromApi(source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    if (source.name === 'SG Culture Pass') {
+      return this.fetchFromSgCulturePass(source);
+    }
+
     const url = `${source.baseUrl}?resource_id=${source.resourceId}&limit=1000`;
 
     const response = await fetch(url, {
@@ -232,6 +243,44 @@ export class DataSyncService {
     }
 
     return data.result.records
+      .map((r: any) => this.normaliseRecord(r, source.category))
+      .filter((r: any) => r !== null);
+  }
+
+  private async fetchFromSgCulturePass(source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    const response = await fetch(source.baseUrl, {
+      headers: { 'User-Agent': 'GoJioBot/1.0 (+https://gojio.sg)' },
+      signal: AbortSignal.timeout(30000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`SG Culture Pass returned ${response.status}: ${response.statusText}`);
+    }
+
+    const html = await response.text();
+
+    const jsonChunkMatches = [...html.matchAll(/\{[^{}]*"title"\s*:\s*"[^"]+"[^{}]*\}/g)];
+    const records: any[] = [];
+
+    for (const match of jsonChunkMatches) {
+      try {
+        const parsed = JSON.parse(match[0]);
+        if (!parsed.title) continue;
+        records.push({
+          _id: parsed.id || parsed.slug || parsed.title,
+          name: parsed.title,
+          description: parsed.description || 'Culture event from SG Culture Pass',
+          address: parsed.venue || parsed.location || 'Singapore',
+          latitude: parsed.latitude || SG_CENTER.lat,
+          longitude: parsed.longitude || SG_CENTER.lng,
+          url: parsed.url || parsed.link || source.baseUrl,
+        });
+      } catch {
+        continue;
+      }
+    }
+
+    return records
       .map((r: any) => this.normaliseRecord(r, source.category))
       .filter((r: any) => r !== null);
   }
@@ -300,7 +349,7 @@ export class DataSyncService {
           email: systemEmail,
           name: 'GoJio System',
           pwHash: await bcrypt.hash('system-not-for-login-' + Date.now(), 10),
-          role: 'ORGANISER',
+          role: 'ADMIN',
           planningArea: 'Singapore',
           isVerified: true,
         },

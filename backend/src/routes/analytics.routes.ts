@@ -3,14 +3,14 @@
  */
 import { Router } from 'express';
 import { analyticsController } from '../controllers';
-import { requireOrganiserRole } from '../controllers/accesscontrol.controller';
+import { requireUserRole } from '../controllers/accesscontrol.controller';
 
 const router = Router();
 
-router.get('/summary', requireOrganiserRole, (req, res, next) =>
+router.get('/summary', requireUserRole, (req, res, next) =>
   analyticsController.getOrganiserSummary(req, res, next)
 );
-router.get('/:activityId', requireOrganiserRole, (req, res, next) =>
+router.get('/:activityId', requireUserRole, (req, res, next) =>
   analyticsController.getActivityAnalytics(req, res, next)
 );
 

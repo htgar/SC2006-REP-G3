@@ -7,9 +7,13 @@ import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config';
 import { ValidationError, ConflictError, AuthenticationError, NotFoundError } from '../middleware/errorHandler';
+import { emailService } from './email.service';
 
 const BCRYPT_ROUNDS = 10;
 const SESSION_MINUTES = 30;
+const OTP_EXPIRY_MINUTES = 5;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_RESEND_COOLDOWN_SECONDS = 45;
 
 export class UserService {
   constructor(private prisma: any) {}
@@ -32,7 +36,6 @@ export class UserService {
     email: string;
     password: string;
     name: string;
-    role: string;
     planningArea: string;
     interestPreferences?: string[];
     locationSharingEnabled?: boolean;
@@ -53,7 +56,6 @@ export class UserService {
     }
 
     const pwHash = await bcrypt.hash(formData.password, BCRYPT_ROUNDS);
-    const role = formData.role === 'ORGANISER' ? UserRole.ORGANISER : UserRole.PARTICIPANT;
     const preferences = (formData.interestPreferences || []) as ActivityCategory[];
 
     const user = await this.prisma.user.create({
@@ -61,7 +63,7 @@ export class UserService {
         email: formData.email,
         name: formData.name,
         pwHash,
-        role,
+        role: UserRole.USER,
         planningArea: formData.planningArea,
         interestPreferences: preferences,
         locationSharingEnabled: formData.locationSharingEnabled ?? true,
@@ -73,7 +75,7 @@ export class UserService {
     return { user: this.sanitizeUser(user), token };
   }
 
-  async login(email: string, password: string): Promise<{ user: any; token: string }> {
+  async login(email: string, password: string): Promise<{ challengeId: string; expiresAt: Date; deliveryTarget: string; resendAfterSeconds: number }> {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) {
       throw new AuthenticationError('Invalid email or password');
@@ -82,8 +84,62 @@ export class UserService {
     if (!match) {
       throw new AuthenticationError('Invalid email or password');
     }
-    const { token } = await this.createSession(user.id);
-    return { user: this.sanitizeUser(user), token };
+    return this.createOtpChallenge(user.id);
+  }
+
+  async verifyLoginOtp(
+    challengeId: string,
+    otpCode: string
+  ): Promise<{ user: any; token: string }> {
+    const challenge = await this.prisma.otpChallenge.findUnique({
+      where: { id: challengeId },
+      include: { user: true },
+    });
+
+    if (!challenge || challenge.consumedAt || challenge.expiresAt < new Date()) {
+      throw new AuthenticationError('OTP challenge is invalid or expired');
+    }
+    if (challenge.attemptCount >= challenge.maxAttempts) {
+      throw new AuthenticationError('Too many OTP attempts. Please request a new code');
+    }
+
+    const isMatch = await bcrypt.compare(otpCode, challenge.codeHash);
+    if (!isMatch) {
+      await this.prisma.otpChallenge.update({
+        where: { id: challenge.id },
+        data: { attemptCount: { increment: 1 } },
+      });
+      throw new AuthenticationError('Invalid OTP code');
+    }
+
+    await this.prisma.otpChallenge.update({
+      where: { id: challenge.id },
+      data: { consumedAt: new Date() },
+    });
+
+    const { token } = await this.createSession(challenge.userId);
+    return { user: this.sanitizeUser(challenge.user), token };
+  }
+
+  async resendLoginOtp(
+    challengeId: string
+  ): Promise<{ challengeId: string; expiresAt: Date; deliveryTarget: string; resendAfterSeconds: number }> {
+    const challenge = await this.prisma.otpChallenge.findUnique({ where: { id: challengeId } });
+    if (!challenge || challenge.consumedAt || challenge.expiresAt < new Date()) {
+      throw new AuthenticationError('OTP challenge is invalid or expired');
+    }
+
+    const secondsSinceLastSend = Math.floor((Date.now() - challenge.createdAt.getTime()) / 1000);
+    if (secondsSinceLastSend < OTP_RESEND_COOLDOWN_SECONDS) {
+      throw new ValidationError(`Please wait ${OTP_RESEND_COOLDOWN_SECONDS - secondsSinceLastSend}s before requesting another code`);
+    }
+
+    await this.prisma.otpChallenge.update({
+      where: { id: challenge.id },
+      data: { consumedAt: new Date() },
+    });
+
+    return this.createOtpChallenge(challenge.userId);
   }
 
   async logout(sessionId: string): Promise<void> {
@@ -126,7 +182,6 @@ export class UserService {
       name?: string;
       planningArea?: string;
       interestPreferences?: string[];
-      role?: string;
       organisationName?: string;
     }
   ): Promise<any> {
@@ -135,10 +190,6 @@ export class UserService {
     if (profileData.planningArea) data.planningArea = profileData.planningArea;
     if (profileData.interestPreferences) data.interestPreferences = profileData.interestPreferences;
     if (profileData.organisationName !== undefined) data.organisationName = profileData.organisationName;
-    if (profileData.role) {
-      data.role = profileData.role === 'ORGANISER' ? UserRole.ORGANISER : UserRole.PARTICIPANT;
-    }
-
     const updated = await this.prisma.user.update({ where: { id: userId }, data });
     return this.sanitizeUser(updated);
   }
@@ -158,6 +209,57 @@ export class UserService {
       },
     });
     return this.sanitizeUser(updated);
+  }
+
+  private async createOtpChallenge(
+    userId: number
+  ): Promise<{ challengeId: string; expiresAt: Date; deliveryTarget: string; resendAfterSeconds: number }> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundError('User');
+
+    const otpCode = this.generateOtpCode();
+    const codeHash = await bcrypt.hash(otpCode, BCRYPT_ROUNDS);
+    const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
+    const deliveryTarget = this.maskEmail(user.email);
+
+    await this.prisma.otpChallenge.updateMany({
+      where: { userId, consumedAt: null, expiresAt: { gt: new Date() } },
+      data: { consumedAt: new Date() },
+    });
+
+    const challenge = await this.prisma.otpChallenge.create({
+      data: {
+        userId,
+        codeHash,
+        expiresAt,
+        maxAttempts: OTP_MAX_ATTEMPTS,
+        deliveryTarget,
+      },
+    });
+
+    await this.sendOtpEmail(user.email, otpCode, OTP_EXPIRY_MINUTES);
+
+    return {
+      challengeId: challenge.id,
+      expiresAt,
+      deliveryTarget,
+      resendAfterSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    };
+  }
+
+  private generateOtpCode(): string {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  }
+
+  private maskEmail(email: string): string {
+    const [name, domain] = email.split('@');
+    if (!name || !domain) return 'your email';
+    if (name.length <= 2) return `${name[0]}***@${domain}`;
+    return `${name[0]}${'*'.repeat(Math.max(name.length - 2, 1))}${name[name.length - 1]}@${domain}`;
+  }
+
+  private async sendOtpEmail(email: string, otpCode: string, expiresInMinutes: number): Promise<void> {
+    await emailService.sendOtpEmail(email, otpCode, expiresInMinutes);
   }
 }
 

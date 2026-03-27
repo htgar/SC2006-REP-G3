@@ -88,6 +88,14 @@ export default function NotificationsPage() {
                       {!notif.isRead && <div className="w-2 h-2 rounded-full bg-[#5661f6] flex-shrink-0 mt-1.5" />}
                     </div>
                     <p className="text-sm text-gray-600 mt-0.5">{notif.description}</p>
+                    {notif.type === 'REQUEST_ACCEPTED' && notif.relatedConnectionId && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); navigate(`/messages/${notif.relatedConnectionId}`); }}
+                        className="mt-2 text-xs font-medium text-[#5661f6] hover:underline"
+                      >
+                        Open chat
+                      </button>
+                    )}
                     <p className="text-xs text-gray-400 mt-1">{fmtAgo(notif.createdAt)}</p>
                   </div>
                 </div>

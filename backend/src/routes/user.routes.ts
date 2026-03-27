@@ -12,7 +12,6 @@ const updateProfileSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   planningArea: z.string().optional(),
   interestPreferences: z.array(z.string()).optional(),
-  role: z.enum(['PARTICIPANT', 'ORGANISER']).optional(),
   organisationName: z.string().optional(),
 });
 

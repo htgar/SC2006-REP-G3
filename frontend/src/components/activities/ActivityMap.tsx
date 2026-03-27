@@ -43,6 +43,8 @@ export const ActivityMap: React.FC<Props> = ({
   const pickMarker = useRef<L.Marker | null>(null);
   const cyclingLayer = useRef<L.GeoJSON | null>(null);
   const sportsSGLayer = useRef<L.LayerGroup | null>(null);
+  const weatherSticker = useRef<L.Control | null>(null);
+  const weatherCache = useRef<{ weather: any; uv: any; psi: any } | null>(null);
 
   // Initialise map
   useEffect(() => {
@@ -235,6 +237,71 @@ export const ActivityMap: React.FC<Props> = ({
       if (a) { onViewDetails ? onViewDetails(a) : onSelectActivity(a); }
     };
   }, [activities, selectedActivity]);
+
+  useEffect(() => {
+    if (!mapInstance.current || pickMode) return;
+
+    const ensureWeatherSticker = async () => {
+      try {
+        if (!weatherCache.current) {
+          const [weatherRes, uvRes, psiRes] = await Promise.all([
+            apiClient.get('/map-layers/weather'),
+            apiClient.get('/map-layers/uv'),
+            apiClient.get('/map-layers/psi'),
+          ]);
+          weatherCache.current = {
+            weather: weatherRes.data,
+            uv: uvRes.data,
+            psi: psiRes.data,
+          };
+        }
+
+        if (weatherSticker.current) {
+          weatherSticker.current.remove();
+          weatherSticker.current = null;
+        }
+
+        const sticker = (L as any).control({ position: 'topright' });
+        sticker.onAdd = () => {
+          const div = L.DomUtil.create('div', 'leaflet-control');
+          const forecast = weatherCache.current?.weather?.general?.forecast?.text || 'Partly Cloudy';
+          const tempLow = weatherCache.current?.weather?.general?.temperature?.low;
+          const tempHigh = weatherCache.current?.weather?.general?.temperature?.high;
+          const uvValue = weatherCache.current?.uv?.value;
+          const centralPsi = weatherCache.current?.psi?.regions?.central;
+          div.innerHTML = `
+            <div style="width:220px;background:linear-gradient(135deg,#dbeafe,#eef2ff);border:1px solid #bfdbfe;border-radius:14px;padding:10px 12px;box-shadow:0 8px 22px rgba(30,58,138,0.16)">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <div>
+                  <p style="margin:0;font-size:11px;color:#1d4ed8;font-weight:700;letter-spacing:0.04em">WEATHER BUDDY</p>
+                  <p style="margin:2px 0 0;font-size:12px;color:#1f2937;font-weight:600">${forecast}</p>
+                </div>
+                <span style="font-size:24px;animation:bob 2s ease-in-out infinite">${forecast.includes('Rain') ? '🌧️' : forecast.includes('Cloud') ? '⛅' : '🌤️'}</span>
+              </div>
+              <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+                <span style="font-size:11px;background:#ffffffb3;color:#1f2937;border-radius:999px;padding:3px 8px">🌡️ ${tempLow ?? '-'}-${tempHigh ?? '-'}°C</span>
+                <span style="font-size:11px;background:#ffffffb3;color:#1f2937;border-radius:999px;padding:3px 8px">☀️ UV ${uvValue ?? '-'}</span>
+                <span style="font-size:11px;background:#ffffffb3;color:#1f2937;border-radius:999px;padding:3px 8px">🌫️ PSI ${centralPsi ?? '-'}</span>
+              </div>
+            </div>
+          `;
+          return div;
+        };
+        sticker.addTo(mapInstance.current!);
+        weatherSticker.current = sticker;
+      } catch {
+      }
+    };
+
+    ensureWeatherSticker();
+
+    return () => {
+      if (weatherSticker.current) {
+        weatherSticker.current.remove();
+        weatherSticker.current = null;
+      }
+    };
+  }, [pickMode]);
 
   return (
     <div ref={mapRef} className="w-full h-full"

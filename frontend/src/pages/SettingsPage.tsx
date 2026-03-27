@@ -69,8 +69,8 @@ export default function SettingsPage() {
             <div>
               <p className="font-semibold">{user?.name}</p>
               <p className="text-sm text-gray-500">{user?.email}</p>
-              <span className={`text-xs px-2 py-0.5 rounded-full mt-1 inline-block ${user?.isOrganiser ? 'bg-[#5661f6]/10 text-[#5661f6]' : 'bg-green-100 text-green-700'}`}>
-                {user?.isOrganiser ? 'Organiser' : 'Participant'}
+              <span className={`text-xs px-2 py-0.5 rounded-full mt-1 inline-block ${user?.role === 'ADMIN' ? 'bg-amber-100 text-amber-700' : 'bg-[#5661f6]/10 text-[#5661f6]'}`}>
+                {user?.role === 'ADMIN' ? 'Admin' : 'User'}
               </span>
             </div>
           </div>
@@ -132,7 +132,7 @@ export default function SettingsPage() {
         <Card title="Account" subtitle="Account information">
           <div className="text-sm text-gray-600 space-y-1">
             <p><span className="font-medium">Email:</span> {user?.email}</p>
-            <p><span className="font-medium">Role:</span> {user?.isOrganiser ? 'Organiser' : 'Participant'}</p>
+            <p><span className="font-medium">Role:</span> {user?.role === 'ADMIN' ? 'Admin' : 'User'}</p>
             <p className="text-xs text-gray-400 mt-2">To change your email or role, please contact support.</p>
           </div>
         </Card>

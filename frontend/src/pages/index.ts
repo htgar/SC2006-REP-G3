@@ -10,3 +10,4 @@ export { default as CreateActivityPage } from './CreateActivityPage';
 export { default as EditActivityPage } from './EditActivityPage';
 export { default as MyActivitiesPage } from './MyActivitiesPage';
 export { default as AnalyticsDashboardPage } from './AnalyticsDashboardPage';
+export { default as AdminEventsPage } from './AdminEventsPage';

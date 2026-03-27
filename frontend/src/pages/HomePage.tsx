@@ -121,7 +121,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <Section title="Booked Events" onSeeAll={() => navigate('/activity/participant')}>
+        <Section title="Booked Events" onSeeAll={() => navigate('/activity')}>
           {bookedEvents.length === 0 ? (
             <div className="bg-white rounded-2xl p-8 text-center">
               <p className="text-gray-500 mb-3">No booked events yet. Start exploring!</p>

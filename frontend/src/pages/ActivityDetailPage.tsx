@@ -143,8 +143,11 @@ export default function ActivityDetailPage() {
 
   const handleAcceptRequest = async (requestId: string, participantId: string) => {
     try {
-      await connectionService.acceptRequest(requestId);
-      setNeighbours(ns => ns.map(n => String(n.participantId) === String(participantId) ? { ...n, requestStatus: 'ACCEPTED' } : n));
+      const result = await connectionService.acceptRequest(requestId);
+      setNeighbours(ns => ns.map(n => String(n.participantId) === String(participantId)
+        ? { ...n, requestStatus: 'ACCEPTED', connectionId: result.connection?.id }
+        : n));
+      if (result?.connection?.id) navigate(`/messages/${result.connection.id}`);
     } catch (err: any) { console.error(err); }
   };
 
@@ -160,7 +163,7 @@ export default function ActivityDetailPage() {
   const handleDelete = async () => {
     if (!activityId) return;
     await activityService.delete(activityId);
-    navigate('/activity/organiser');
+    navigate('/activity');
   };
 
   if (loading) return (
@@ -262,9 +265,12 @@ export default function ActivityDetailPage() {
                             </div>
                           </div>
                           {n.requestStatus === 'ACCEPTED' || n.requestStatus === 'received_ACCEPTED' ? (
-                            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-green-100 text-green-700 text-xs rounded-lg font-medium">
-                              ✓ Connected
-                            </span>
+                            <button
+                              onClick={() => n.connectionId && navigate(`/messages/${n.connectionId}`)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 bg-green-100 text-green-700 text-xs rounded-lg font-medium hover:bg-green-200 transition-colors"
+                            >
+                              <MessageSquare className="h-3.5 w-3.5" /> Chat now
+                            </button>
                           ) : n.requestStatus === 'PENDING' ? (
                             <button onClick={() => handleCancelRequest(String(n.requestId), String(n.participantId))}
                               className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-500 text-xs rounded-lg hover:bg-red-50 hover:text-red-500 transition-colors">

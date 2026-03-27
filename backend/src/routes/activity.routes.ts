@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { activityController } from '../controllers';
 import { authMiddleware } from '../middleware';
-import { requireOrganiserRole, requireActivityOwnership } from '../controllers/accesscontrol.controller';
+import { requireUserRole, requireActivityOwnership } from '../controllers/accesscontrol.controller';
 import { upload } from '../middleware/upload';
 
 const router = Router();
@@ -13,17 +13,21 @@ const router = Router();
 router.get('/', (req, res, next) => activityController.browse(req, res, next));
 router.get('/:id', (req, res, next) => activityController.getById(req, res, next));
 
-// Organiser routes
+// Authenticated user routes
 router.post('/',
   authMiddleware,
-  requireOrganiserRole,
+  requireUserRole,
   upload.array('images', 4),
   (req, res, next) => activityController.create(req, res, next)
 );
 
+router.get('/mine',
+  authMiddleware,
+  (req, res, next) => activityController.getMyActivities(req, res, next)
+);
+
 router.get('/organiser/mine',
   authMiddleware,
-  requireOrganiserRole,
   (req, res, next) => activityController.getMyActivities(req, res, next)
 );
 
@@ -34,21 +38,21 @@ router.get('/participant/interests',
 
 router.patch('/:id',
   authMiddleware,
-  requireOrganiserRole,
+  requireUserRole,
   requireActivityOwnership,
   (req, res, next) => activityController.update(req, res, next)
 );
 
 router.delete('/:id',
   authMiddleware,
-  requireOrganiserRole,
+  requireUserRole,
   requireActivityOwnership,
   (req, res, next) => activityController.delete(req, res, next)
 );
 
 router.post('/:id/images',
   authMiddleware,
-  requireOrganiserRole,
+  requireUserRole,
   requireActivityOwnership,
   upload.array('images', 4),
   (req, res, next) => activityController.addImages(req, res, next)

@@ -5,3 +5,4 @@ export { messageService, MessageService } from './message.service';
 export { notificationService, NotificationService } from './notification.service';
 export { analyticsService, AnalyticsService } from './analytics.service';
 export { dataSyncService, DataSyncService } from './datasync.service';
+export { emailService, EmailService } from './email.service';

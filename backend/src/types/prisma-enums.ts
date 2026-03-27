@@ -7,8 +7,7 @@
  */
 
 export const UserRole = {
-  PARTICIPANT: 'PARTICIPANT',
-  ORGANISER: 'ORGANISER',
+  USER: 'USER',
   ADMIN: 'ADMIN',
 } as const;
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];

@@ -23,6 +23,7 @@ import messageRoutes from './routes/message.routes';
 import notificationRoutes from './routes/notification.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import mapLayersRoutes from './routes/mapLayers.routes';
+import adminRoutes from './routes/admin.routes';
 
 import { initializeWebSocket } from './websocket';
 import { scheduleDailySync } from './services/datasync.service';
@@ -67,6 +68,7 @@ app.use('/api/connections', authMiddleware, connectionRoutes);
 app.use('/api/messages', authMiddleware, messageRoutes);
 app.use('/api/notifications', authMiddleware, notificationRoutes);
 app.use('/api/analytics', authMiddleware, analyticsRoutes);
+app.use('/api/admin', authMiddleware, requireAdminRole, adminRoutes);
 
 // Admin: manual sync trigger
 import { dataSyncController } from './controllers/datasync.controller';

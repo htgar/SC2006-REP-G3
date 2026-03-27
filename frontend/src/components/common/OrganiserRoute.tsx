@@ -10,6 +10,6 @@ export default function OrganiserRoute() {
     </div>
   );
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (!user?.isOrganiser) return <Navigate to="/home" replace />;
+  if (user?.role !== 'ADMIN') return <Navigate to="/home" replace />;
   return <Outlet />;
 }

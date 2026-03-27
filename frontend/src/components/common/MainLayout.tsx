@@ -3,7 +3,7 @@
  */
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
-import { Home, Map, Calendar, MessageSquare, Settings, Bell, Search, Menu, X, Plus } from 'lucide-react';
+import { Home, Map, Calendar, MessageSquare, Settings, Bell, Search, Menu, X, Plus, Shield } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSocket } from '../../contexts/SocketContext';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -87,10 +87,14 @@ export default function MainLayout() {
           </form>
 
           <div className="flex items-center gap-2">
-            {user?.isOrganiser && (
-              <button onClick={() => navigate('/activity/create')}
-                className="hidden md:flex items-center gap-1.5 h-9 px-4 bg-[#5661f6] hover:bg-[#4551e6] text-white text-sm font-medium rounded-full transition-colors">
-                <Plus className="h-4 w-4" /><span>Create</span>
+            <button onClick={() => navigate('/activity/create')}
+              className="hidden md:flex items-center gap-1.5 h-9 px-4 bg-[#5661f6] hover:bg-[#4551e6] text-white text-sm font-medium rounded-full transition-colors">
+              <Plus className="h-4 w-4" /><span>Create</span>
+            </button>
+            {user?.role === 'ADMIN' && (
+              <button onClick={() => navigate('/admin/events')}
+                className="hidden md:flex items-center gap-1.5 h-9 px-4 border border-[#5661f6]/30 text-[#5661f6] bg-white text-sm font-medium rounded-full hover:bg-[#5661f6]/5 transition-colors">
+                <Shield className="h-4 w-4" /><span>Admin</span>
               </button>
             )}
 

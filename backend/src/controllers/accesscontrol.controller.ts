@@ -9,10 +9,10 @@ import prisma from '../utils/prisma';
 export class AccessControlController {}
 export const accessControlController = new AccessControlController();
 
-export const requireOrganiserRole = (req: Request, res: Response, next: NextFunction): void => {
+export const requireUserRole = (req: Request, res: Response, next: NextFunction): void => {
   if (!req.user) return next(new AuthenticationError());
-  if (req.user.role !== 'ORGANISER') {
-    return next(new AuthorizationError('Only organisers can perform this action'));
+  if (!['USER', 'ADMIN'].includes(req.user.role)) {
+    return next(new AuthorizationError('User access required'));
   }
   next();
 };

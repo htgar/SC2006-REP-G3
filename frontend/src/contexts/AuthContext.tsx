@@ -4,13 +4,15 @@
  */
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { authService } from '../services';
-import { User, LoginRequest, RegisterRequest } from '../types';
+import { User, LoginRequest, RegisterRequest, LoginChallengeResponse, VerifyOtpRequest } from '../types';
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (data: LoginRequest) => Promise<void>;
+  login: (data: LoginRequest) => Promise<LoginChallengeResponse>;
+  verifyLoginOtp: (data: VerifyOtpRequest) => Promise<void>;
+  resendLoginOtp: (challengeId: string) => Promise<LoginChallengeResponse>;
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (user: User) => void;
@@ -38,8 +40,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (data: LoginRequest) => {
-    const { user } = await authService.login(data);
+    const challenge = await authService.login(data);
+    return challenge;
+  }, []);
+
+  const verifyLoginOtp = useCallback(async (data: VerifyOtpRequest) => {
+    const { user } = await authService.verifyLoginOtp(data);
     setUser(user);
+  }, []);
+
+  const resendLoginOtp = useCallback(async (challengeId: string) => {
+    return authService.resendLoginOtp({ challengeId });
   }, []);
 
   const register = useCallback(async (data: RegisterRequest) => {
@@ -63,6 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!user,
       isLoading,
       login,
+      verifyLoginOtp,
+      resendLoginOtp,
       register,
       logout,
       updateUser,

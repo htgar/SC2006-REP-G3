@@ -11,8 +11,8 @@ export interface User {
   email: string;
   avatar: string;
   neighbourhood: string;   // planningArea from backend
-  isOrganiser: boolean;    // derived from role === 'ORGANISER'
-  role: 'PARTICIPANT' | 'ORGANISER' | 'ADMIN';
+  canManageEvents: boolean;
+  role: 'USER' | 'ADMIN';
   interestPreferences?: string[];
   locationSharingEnabled?: boolean;
   profileVisibility?: string;
@@ -98,9 +98,16 @@ export interface AnalyticsSummary {
 // ─── API request/response shapes ────────────────────────────────────────────
 
 export interface LoginRequest { email: string; password: string; }
+export interface LoginChallengeResponse {
+  challengeId: string;
+  expiresAt: string;
+  deliveryTarget: string;
+  resendAfterSeconds: number;
+}
+export interface VerifyOtpRequest { challengeId: string; otpCode: string; }
+export interface ResendOtpRequest { challengeId: string; }
 export interface RegisterRequest {
   email: string; password: string; name: string;
-  role: 'PARTICIPANT' | 'ORGANISER';
   planningArea: string;
   interestPreferences?: string[];
   locationSharingEnabled?: boolean;
@@ -132,7 +139,7 @@ export function mapBackendUser(raw: any): User {
     email: raw.email,
     avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(raw.name)}&background=5661f6&color=fff&size=150`,
     neighbourhood: raw.planningArea || 'Singapore',
-    isOrganiser: raw.role === 'ORGANISER',
+    canManageEvents: raw.role === 'USER' || raw.role === 'ADMIN',
     role: raw.role,
     interestPreferences: raw.interestPreferences,
     locationSharingEnabled: raw.locationSharingEnabled,

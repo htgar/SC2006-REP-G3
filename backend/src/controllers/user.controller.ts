@@ -21,6 +21,22 @@ export class UserController {
     } catch (err) { next(err); }
   }
 
+  async verifyLoginOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { challengeId, otpCode } = req.body;
+      const result = await userService.verifyLoginOtp(challengeId, otpCode);
+      res.json(result);
+    } catch (err) { next(err); }
+  }
+
+  async resendLoginOtp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { challengeId } = req.body;
+      const result = await userService.resendLoginOtp(challengeId);
+      res.json(result);
+    } catch (err) { next(err); }
+  }
+
   async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const sessionId = req.user?.sessionId;

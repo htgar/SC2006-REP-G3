@@ -11,7 +11,7 @@ import OrganiserRoute from './components/common/OrganiserRoute';
 import {
   LoginPage, RegisterPage, HomePage, ExplorePage, ActivityDetailPage,
   MessagesPage, NotificationsPage, SettingsPage,
-  CreateActivityPage, EditActivityPage, MyActivitiesPage, AnalyticsDashboardPage,
+  CreateActivityPage, EditActivityPage, MyActivitiesPage, AnalyticsDashboardPage, AdminEventsPage,
 } from './pages';
 
 function App() {
@@ -41,15 +41,15 @@ function App() {
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/activity" element={<MyActivitiesPage />} />
                 <Route path="/activity/participant" element={<MyActivitiesPage />} />
-              </Route>
-
-              {/* Organiser-only */}
-              <Route element={<OrganiserRoute />}>
                 <Route path="/activity/create" element={<CreateActivityPage />} />
-                <Route path="/activity/organiser" element={<MyActivitiesPage />} />
                 <Route path="/activities/:activityId/edit" element={<EditActivityPage />} />
                 <Route path="/analytics" element={<AnalyticsDashboardPage />} />
                 <Route path="/analytics/:activityId" element={<AnalyticsDashboardPage />} />
+              </Route>
+
+              {/* Admin-only */}
+              <Route element={<OrganiserRoute />}>
+                <Route path="/admin/events" element={<AdminEventsPage />} />
               </Route>
             </Route>
 

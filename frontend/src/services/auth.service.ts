@@ -1,13 +1,31 @@
 import apiClient from './api';
-import { mapBackendUser, User, LoginRequest, RegisterRequest } from '../types';
+import {
+  mapBackendUser,
+  User,
+  LoginRequest,
+  RegisterRequest,
+  LoginChallengeResponse,
+  VerifyOtpRequest,
+  ResendOtpRequest,
+} from '../types';
 
 export const authService = {
-  async login(data: LoginRequest): Promise<{ user: User; token: string }> {
+  async login(data: LoginRequest): Promise<LoginChallengeResponse> {
     const res = await apiClient.post('/auth/login', data);
+    return res.data;
+  },
+
+  async verifyLoginOtp(data: VerifyOtpRequest): Promise<{ user: User; token: string }> {
+    const res = await apiClient.post('/auth/login/verify-otp', data);
     const user = mapBackendUser(res.data.user);
     localStorage.setItem('gojio_token', res.data.token);
     localStorage.setItem('gojio_user', JSON.stringify(user));
     return { user, token: res.data.token };
+  },
+
+  async resendLoginOtp(data: ResendOtpRequest): Promise<LoginChallengeResponse> {
+    const res = await apiClient.post('/auth/login/resend-otp', data);
+    return res.data;
   },
 
   async register(data: RegisterRequest): Promise<{ user: User; token: string }> {

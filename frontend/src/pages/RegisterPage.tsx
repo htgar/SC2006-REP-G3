@@ -16,7 +16,6 @@ export default function RegisterPage() {
   const { register } = useAuth();
   const [form, setForm] = useState({
     name: '', email: '', password: '', planningArea: '',
-    role: 'PARTICIPANT' as 'PARTICIPANT' | 'ORGANISER',
     interestPreferences: [] as string[],
   });
   const [error, setError] = useState('');
@@ -79,19 +78,8 @@ export default function RegisterPage() {
                 {PLANNING_AREAS.map(a => <option key={a} value={a}>{a}</option>)}
               </select>
             </div>
-            <div className="space-y-1.5">
-              <label className="text-[15px] text-[#0c1421]">I want to</label>
-              <div className="flex gap-3">
-                {(['PARTICIPANT','ORGANISER'] as const).map(r => (
-                  <button type="button" key={r}
-                    onClick={() => setForm(f => ({ ...f, role: r }))}
-                    className={`flex-1 py-2.5 rounded-xl text-sm font-medium border-2 transition-all ${
-                      form.role === r ? 'border-[#5661f6] bg-[#5661f6]/5 text-[#5661f6]' : 'border-gray-200 text-gray-600'
-                    }`}>
-                    {r === 'PARTICIPANT' ? '🙋 Join Activities' : '🎪 Organise Events'}
-                  </button>
-                ))}
-              </div>
+            <div className="rounded-xl bg-[#5661f6]/5 border border-[#5661f6]/15 px-4 py-3">
+              <p className="text-sm text-[#4450df] font-medium">All users can create and join events.</p>
             </div>
             <div className="space-y-2">
               <label className="text-[15px] text-[#0c1421]">Interests <span className="text-gray-400 text-xs">(optional)</span></label>

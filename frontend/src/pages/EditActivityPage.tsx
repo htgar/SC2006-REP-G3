@@ -27,7 +27,7 @@ export default function EditActivityPage() {
         startTime: toLocal(a.date, a.startTime),
         endTime: toLocal(a.date, a.endTime),
       });
-    }).catch(() => navigate('/activity/organiser'));
+    }).catch(() => navigate('/activity'));
   }, [activityId]);
 
   const handleSubmit = async (e: React.FormEvent) => {

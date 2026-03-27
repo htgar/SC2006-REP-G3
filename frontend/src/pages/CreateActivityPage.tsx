@@ -110,7 +110,7 @@ export default function CreateActivityPage() {
       images.forEach(img => data.append('images', img));
       await activityService.create(data);
       toast.success('Activity published! 🎉');
-      navigate('/activity/organiser');
+      navigate('/activity');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to create activity');
     } finally { setSaving(false); }

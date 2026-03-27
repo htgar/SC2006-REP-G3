@@ -32,7 +32,7 @@ export const activityService = {
   },
 
   async getMyActivities(): Promise<Activity[]> {
-    const res = await apiClient.get('/activities/organiser/mine');
+    const res = await apiClient.get('/activities/mine');
     return (res.data || []).map(mapBackendActivity);
   },
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, Users, TrendingUp, Plus } from 'lucide-react';
+import { Calendar, Users, Plus } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { activityService } from '../services';
 import { Activity } from '../types';
@@ -31,11 +31,11 @@ export default function MyActivitiesPage() {
   const [myActivities, setMyActivities] = useState<Activity[]>([]);
   const [interestedActivities, setInterestedActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<'participant' | 'organiser'>(user?.isOrganiser ? 'organiser' : 'participant');
+  const [view, setView] = useState<'joined' | 'created'>('joined');
 
   useEffect(() => {
     Promise.all([
-      user?.isOrganiser ? activityService.getMyActivities().catch(() => []) : Promise.resolve([]),
+      activityService.getMyActivities().catch(() => []),
       activityService.getMyInterests().catch(() => []),
     ]).then(([mine, interested]) => {
       setMyActivities(mine);
@@ -55,31 +55,27 @@ export default function MyActivitiesPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">My Activities</h1>
-            <p className="text-sm text-gray-500 mt-0.5">Manage your events and bookings</p>
+            <p className="text-sm text-gray-500 mt-0.5">Manage your created and joined events</p>
           </div>
-          {user?.isOrganiser && (
-            <button onClick={() => navigate('/activity/create')}
-              className="flex items-center gap-2 px-4 py-2 bg-[#5661f6] text-white rounded-xl text-sm font-medium hover:bg-[#4551e6] transition-colors">
-              <Plus className="h-4 w-4" /> Create Activity
-            </button>
-          )}
+          <button onClick={() => navigate('/activity/create')}
+            className="flex items-center gap-2 px-4 py-2 bg-[#5661f6] text-white rounded-xl text-sm font-medium hover:bg-[#4551e6] transition-colors">
+            <Plus className="h-4 w-4" /> Create Activity
+          </button>
         </div>
 
-        {user?.isOrganiser && (
-          <div className="flex gap-3">
-            {(['participant','organiser'] as const).map(v => (
-              <button key={v} onClick={() => setView(v)}
-                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-medium border-2 transition-all ${
-                  view === v ? 'border-[#5661f6] bg-white text-[#5661f6] shadow-sm' : 'border-transparent bg-white text-gray-600'
-                }`}>
-                {v === 'participant' ? <Users className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />}
-                {v === 'participant' ? "Activities I've Joined" : "Activities I Organise"}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex gap-3">
+          {[{ key: 'joined', label: "Events I've Joined", icon: Users }, { key: 'created', label: 'Events I Created', icon: Calendar }].map(({ key, label, icon: Icon }) => (
+            <button key={key} onClick={() => setView(key as 'joined' | 'created')}
+              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-medium border-2 transition-all ${
+                view === key ? 'border-[#5661f6] bg-white text-[#5661f6] shadow-sm' : 'border-transparent bg-white text-gray-600'
+              }`}>
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </div>
 
-        {view === 'participant' && (
+        {view === 'joined' && (
           <div className="space-y-6">
             <section>
               <h2 className="text-lg font-semibold mb-3">Upcoming ({upcoming.length})</h2>
@@ -106,11 +102,11 @@ export default function MyActivitiesPage() {
           </div>
         )}
 
-        {view === 'organiser' && (
+        {view === 'created' && (
           <div className="space-y-3">
             {myActivities.length === 0 ? (
               <div className="bg-white rounded-2xl p-8 text-center">
-                <p className="text-gray-500 text-sm mb-3">No activities organised yet</p>
+                <p className="text-gray-500 text-sm mb-3">No activities created yet</p>
                 <button onClick={() => navigate('/activity/create')} className="text-[#5661f6] text-sm hover:underline">Create your first activity</button>
               </div>
             ) : (

@@ -17,8 +17,7 @@ datasource db {
 // =====================================================================
 
 enum UserRole {
-  PARTICIPANT
-  ORGANISER
+  USER
   ADMIN
 }
 
@@ -108,7 +107,7 @@ model User {
   email                  String            @unique
   name                   String
   pwHash                 String            @map("pw_hash")
-  role                   UserRole          @default(PARTICIPANT)
+  role                   UserRole          @default(USER)
   planningArea           String            @map("planning_area")
   profileVisibility      VisibilityLevel   @default(PUBLIC) @map("profile_visibility")
   messagePermission      MessagePermission @default(EVERYONE) @map("message_permission")
@@ -132,6 +131,7 @@ model User {
   messages             Message[]
   notifications        Notification[]
   sessions             UserSession[]
+  otpChallenges        OtpChallenge[]
 
   latitude  Float?
   longitude Float?
@@ -329,6 +329,24 @@ model UserSession {
   user User @relation(fields: [userId], references: [id])
 
   @@map("user_sessions")
+}
+
+model OtpChallenge {
+  id             String    @id @default(cuid()) @map("challenge_id")
+  userId         Int       @map("user_id")
+  codeHash       String    @map("code_hash")
+  expiresAt      DateTime  @map("expires_at")
+  attemptCount   Int       @default(0) @map("attempt_count")
+  maxAttempts    Int       @default(5) @map("max_attempts")
+  consumedAt     DateTime? @map("consumed_at")
+  deliveryTarget String    @map("delivery_target")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consumedAt, expiresAt])
+  @@map("otp_challenges")
 }
 
 // =====================================================================

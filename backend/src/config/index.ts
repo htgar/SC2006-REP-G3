@@ -32,6 +32,19 @@ export const config = {
   // Redis (optional)
   redisUrl: process.env.REDIS_URL,
 
+  // Resend (email OTP)
+  resendApiKey: process.env.RESEND_API_KEY,
+  resendFromEmail: process.env.RESEND_FROM_EMAIL || 'no-reply@gojio.sg',
+  resendFromName: process.env.RESEND_FROM_NAME || 'GoJio',
+  resendTimeoutMs: parseInt(process.env.RESEND_TIMEOUT_MS || '8000', 10),
+  resendMaxRetries: parseInt(process.env.RESEND_MAX_RETRIES || '2', 10),
+
+  // Auth OTP rate limiting
+  otpIpWindowSeconds: parseInt(process.env.OTP_IP_WINDOW_SECONDS || '300', 10),
+  otpIpMaxLoginAttempts: parseInt(process.env.OTP_IP_MAX_LOGIN_ATTEMPTS || '10', 10),
+  otpIpMaxVerifyAttempts: parseInt(process.env.OTP_IP_MAX_VERIFY_ATTEMPTS || '20', 10),
+  otpIpMaxResendAttempts: parseInt(process.env.OTP_IP_MAX_RESEND_ATTEMPTS || '8', 10),
+
   // TODO: Add data.gov.sg API configuration
   // dataGovSgApiKey: process.env.DATA_GOV_SG_API_KEY,
 };

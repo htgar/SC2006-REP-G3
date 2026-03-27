@@ -19,17 +19,17 @@ const SG_PLANNING_AREAS = [
 async function main() {
   console.log('🌱 Seeding database...');
 
-  // Create admin/organiser users
+  // Create admin/user accounts
   const pwHash = await bcrypt.hash('Password1', 10);
 
-  const organiser1 = await prisma.user.upsert({
+  const adminUser = await prisma.user.upsert({
     where: { email: 'organiser@gojio.sg' },
     update: {},
     create: {
       email: 'organiser@gojio.sg',
       name: 'Community Organiser',
       pwHash,
-      role: UserRole.ORGANISER,
+      role: UserRole.ADMIN,
       planningArea: 'Toa Payoh',
       interestPreferences: [ActivityCategory.SPORTS, ActivityCategory.CULTURE],
       locationSharingEnabled: true,
@@ -44,7 +44,7 @@ async function main() {
       email: 'alice@example.com',
       name: 'Alice Tan',
       pwHash,
-      role: UserRole.PARTICIPANT,
+      role: UserRole.USER,
       planningArea: 'Toa Payoh',
       interestPreferences: [ActivityCategory.SPORTS, ActivityCategory.WELLNESS],
       locationSharingEnabled: true,
@@ -60,7 +60,7 @@ async function main() {
       email: 'bob@example.com',
       name: 'Bob Lim',
       pwHash,
-      role: UserRole.PARTICIPANT,
+      role: UserRole.USER,
       planningArea: 'Bishan',
       interestPreferences: [ActivityCategory.CULTURE, ActivityCategory.ARTS],
       locationSharingEnabled: true,
@@ -76,7 +76,7 @@ async function main() {
       email: 'carol@example.com',
       name: 'Carol Wong',
       pwHash,
-      role: UserRole.PARTICIPANT,
+      role: UserRole.USER,
       planningArea: 'Hougang',
       interestPreferences: [ActivityCategory.SPORTS, ActivityCategory.FAMILY],
       locationSharingEnabled: true,
@@ -164,7 +164,7 @@ async function main() {
         ...a,
         status: ActivityStatus.PUBLISHED,
         dataSourceType: DataSourceType.USER_GENERATED,
-        organiserId: organiser1.id,
+        organiserId: adminUser.id,
       },
     }).catch(async () => {
       return prisma.activity.create({
@@ -172,7 +172,7 @@ async function main() {
           ...a,
           status: ActivityStatus.PUBLISHED,
           dataSourceType: DataSourceType.USER_GENERATED,
-          organiserId: organiser1.id,
+          organiserId: adminUser.id,
         },
       });
     });
@@ -207,10 +207,10 @@ async function main() {
 
   console.log('\n🎉 Seed complete!');
   console.log('Test accounts (password: Password1):');
-  console.log('  organiser@gojio.sg   — Organiser');
-  console.log('  alice@example.com    — Participant (Toa Payoh)');
-  console.log('  bob@example.com      — Participant (Bishan)');
-  console.log('  carol@example.com    — Participant (Hougang)');
+  console.log('  organiser@gojio.sg   — Admin');
+  console.log('  alice@example.com    — User (Toa Payoh)');
+  console.log('  bob@example.com      — User (Bishan)');
+  console.log('  carol@example.com    — User (Hougang)');
 }
 
 main()
