@@ -99,10 +99,10 @@ cp frontend/.env.example frontend/.env
 
 > **Note:** `.env` files are excluded from version control. They are never committed to the repository. See [Environment Variables](#environment-variables) for a full description of every variable.
 
-### 4. Start the database
+### 4. Start infra (Postgres + Redis)
 
 ```bash
-docker compose up postgres redis -d
+npm run infra:up
 ```
 
 Wait a few seconds for PostgreSQL to finish initialising before the next step.
@@ -123,7 +123,20 @@ npm run db:seed
 
 ## Running the App
 
-### Start everything (recommended)
+### Fastest start (recommended)
+
+```bash
+npm run dev:quick
+```
+
+This will:
+- create missing `.env` files from examples
+- start Docker infra (Postgres + Redis)
+- push Prisma schema
+- seed test data
+- start backend + frontend
+
+### Normal start
 
 ```bash
 npm run dev
@@ -142,6 +155,7 @@ This starts both the backend and frontend concurrently.
 ```bash
 npm run dev:backend    # backend only → http://localhost:3001
 npm run dev:frontend   # frontend only → http://localhost:5173
+npm run dev:docker-backend  # backend in docker + frontend local
 ```
 
 ---
@@ -195,6 +209,36 @@ MAX_FILE_SIZE=5242880
 | `UPLOAD_DIR` | No | Path for uploaded files (default `./uploads`) |
 | `MAX_FILE_SIZE` | No | Max upload size in bytes (default `5242880` = 5 MB) |
 | `REDIS_URL` | No | Redis connection string — required in production |
+| `RESEND_API_KEY` | No | Enables OTP email delivery via Resend (falls back to console if missing) |
+| `RESEND_FROM_EMAIL` | No | Sender email for Resend (must be verified sender/domain for production) |
+| `RESEND_FROM_NAME` | No | Sender display name (default `GoJio`) |
+| `RESEND_TIMEOUT_MS` | No | Resend request timeout in milliseconds (default `8000`) |
+| `RESEND_MAX_RETRIES` | No | Retry count for Resend send failures (default `2`) |
+| `OTP_IP_WINDOW_SECONDS` | No | IP rate-limit window for OTP endpoints (default `300`) |
+| `OTP_IP_MAX_LOGIN_ATTEMPTS` | No | Max `/auth/login` attempts per IP per window (default `10`) |
+| `OTP_IP_MAX_VERIFY_ATTEMPTS` | No | Max `/auth/login/verify-otp` attempts per IP per window (default `20`) |
+| `OTP_IP_MAX_RESEND_ATTEMPTS` | No | Max `/auth/login/resend-otp` attempts per IP per window (default `8`) |
+
+---
+
+### `backend/.env.docker`
+
+Use this file for Docker-only overrides. This avoids duplicating all env vars in `docker-compose.yml` while still letting container networking work.
+
+```env
+DATABASE_URL="postgresql://gojio:gojio_password@postgres:5432/gojio_db?schema=public"
+REDIS_URL="redis://redis:6379"
+PORT=3001
+NODE_ENV=development
+FRONTEND_URL="http://localhost:5173"
+UPLOAD_DIR="/app/uploads"
+```
+
+The backend service loads envs in this order:
+1. `backend/.env`
+2. `backend/.env.docker` (overrides only Docker-specific values)
+
+This means secrets like `RESEND_API_KEY` stay in `backend/.env`, while Docker hostnames (`postgres`, `redis`) live in `backend/.env.docker`.
 
 ---
 
@@ -226,10 +270,12 @@ Paste the output as the value of `JWT_SECRET` in `backend/.env`.
 | File | Committed | Reason |
 |---|---|---|
 | `backend/.env.example` | Yes | Safe template — no real credentials |
+| `backend/.env.docker.example` | Yes | Docker-specific safe overrides |
 | `frontend/.env.example` | Yes | Safe template — no real credentials |
 | `backend/.env` | **No** | Contains `JWT_SECRET`, DB password |
+| `backend/.env.docker` | **No** | Local Docker override values |
 | `frontend/.env` | **No** | May contain environment-specific URLs |
-| `docker-compose.yml` | Yes | Dev-only credentials, not used in production |
+| `docker-compose.yml` | Yes | Service topology and local overrides |
 | `backend/uploads/` | **No** | User-uploaded content |
 
 ---
@@ -292,10 +338,10 @@ All accounts use the password **`Password1`**.
 
 | Email | Role | Planning Area |
 |---|---|---|
-| `organiser@gojio.sg` | Organiser | Toa Payoh |
-| `alice@example.com` | Participant | Toa Payoh |
-| `bob@example.com` | Participant | Bishan |
-| `carol@example.com` | Participant | Hougang |
+| `organiser@gojio.sg` | Admin | Toa Payoh |
+| `alice@example.com` | User | Toa Payoh |
+| `bob@example.com` | User | Bishan |
+| `carol@example.com` | User | Hougang |
 
 ---
 
@@ -308,4 +354,5 @@ All accounts use the password **`Password1`**.
 - **Real-time updates** — messages and notifications delivered via WebSocket
 - **Organiser tools** — create, edit, and delete activities; view attendance analytics
 - **Government data sync** — daily background job pulls activity data from data.gov.sg APIs
+- **Culture Pass sync note** — SG Culture Pass endpoint may apply bot protection and can block server-side fetches; importer degrades gracefully and skips source when blocked
 - **Location privacy** — only planning area is shared, never exact coordinates

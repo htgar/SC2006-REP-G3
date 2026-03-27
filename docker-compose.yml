@@ -38,15 +38,9 @@ services:
         condition: service_healthy
     ports:
       - "3001:3001"
-    environment:
-      DATABASE_URL: postgresql://gojio:gojio_password@postgres:5432/gojio_db?schema=public
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: gojio-dev-secret-change-in-production
-      JWT_EXPIRES_IN: 30m
-      PORT: 3001
-      NODE_ENV: development
-      FRONTEND_URL: http://localhost:5173
-      UPLOAD_DIR: /app/uploads
+    env_file:
+      - ./backend/.env
+      - ./backend/.env.docker
     volumes:
       - ./backend:/app
       - /app/node_modules
