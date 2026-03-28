@@ -40,7 +40,7 @@ export class UserService {
     interestPreferences?: string[];
     locationSharingEnabled?: boolean;
     organisationName?: string;
-  }): Promise<{ user: any; token: string }> {
+  }): Promise<{ challengeId: string; expiresAt: Date; deliveryTarget: string; resendAfterSeconds: number }> {
     if (!this.validateEmail(formData.email)) {
       throw new ValidationError('Invalid email format');
     }
@@ -71,8 +71,7 @@ export class UserService {
       },
     });
 
-    const { sessionId, token } = await this.createSession(user.id);
-    return { user: this.sanitizeUser(user), token };
+    return this.createOtpChallenge(user.id);
   }
 
   async login(email: string, password: string): Promise<{ challengeId: string; expiresAt: Date; deliveryTarget: string; resendAfterSeconds: number }> {

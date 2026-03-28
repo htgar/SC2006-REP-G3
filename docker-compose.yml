@@ -4,6 +4,7 @@ version: '3.8'
 services:
   postgres:
     image: postgis/postgis:15-3.3
+    platform: linux/amd64
     container_name: gojio-postgres
     environment:
       POSTGRES_USER: gojio

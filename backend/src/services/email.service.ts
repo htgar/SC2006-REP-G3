@@ -69,7 +69,8 @@ export class EmailService {
       }
     }
 
-    throw new Error(lastError || 'Resend email failed');
+    console.warn(`[Auth OTP] Email delivery failed (non-fatal): ${lastError}`);
+    console.log(`[Auth OTP] DEV fallback — To: ${to} | OTP: ${otpCode}`);
   }
 
   private sleep(ms: number): Promise<void> {

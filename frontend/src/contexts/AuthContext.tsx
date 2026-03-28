@@ -13,7 +13,7 @@ interface AuthContextType {
   login: (data: LoginRequest) => Promise<LoginChallengeResponse>;
   verifyLoginOtp: (data: VerifyOtpRequest) => Promise<void>;
   resendLoginOtp: (challengeId: string) => Promise<LoginChallengeResponse>;
-  register: (data: RegisterRequest) => Promise<void>;
+  register: (data: RegisterRequest) => Promise<LoginChallengeResponse>;
   logout: () => Promise<void>;
   updateUser: (user: User) => void;
 }
@@ -54,8 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const register = useCallback(async (data: RegisterRequest) => {
-    const { user } = await authService.register(data);
-    setUser(user);
+    return authService.register(data);
   }, []);
 
   const logout = useCallback(async () => {

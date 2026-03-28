@@ -28,12 +28,9 @@ export const authService = {
     return res.data;
   },
 
-  async register(data: RegisterRequest): Promise<{ user: User; token: string }> {
+  async register(data: RegisterRequest): Promise<LoginChallengeResponse> {
     const res = await apiClient.post('/auth/register', data);
-    const user = mapBackendUser(res.data.user);
-    localStorage.setItem('gojio_token', res.data.token);
-    localStorage.setItem('gojio_user', JSON.stringify(user));
-    return { user, token: res.data.token };
+    return res.data;
   },
 
   async logout(): Promise<void> {

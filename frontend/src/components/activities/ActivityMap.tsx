@@ -261,7 +261,7 @@ export const ActivityMap: React.FC<Props> = ({
           weatherSticker.current = null;
         }
 
-        const sticker = (L as any).control({ position: 'topright' });
+        const sticker = (L as any).control({ position: 'bottomleft' });
         sticker.onAdd = () => {
           const div = L.DomUtil.create('div', 'leaflet-control');
           const forecast = weatherCache.current?.weather?.general?.forecast?.text || 'Partly Cloudy';
