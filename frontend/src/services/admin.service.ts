@@ -15,4 +15,14 @@ export const adminService = {
     const res = await apiClient.patch(`/admin/events/${activityId}/status`, { status });
     return mapBackendActivity(res.data);
   },
+
+  async triggerSync(): Promise<{ message: string; added: number; updated: number; flagged: number; errors: string[] }> {
+    const res = await apiClient.post('/admin/sync');
+    return res.data;
+  },
+
+  async getSyncLogs(): Promise<any[]> {
+    const res = await apiClient.get('/admin/sync/logs');
+    return res.data || [];
+  },
 };

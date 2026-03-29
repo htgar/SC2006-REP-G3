@@ -354,5 +354,4 @@ All accounts use the password **`Password1`**.
 - **Real-time updates** — messages and notifications delivered via WebSocket
 - **Organiser tools** — create, edit, and delete activities; view attendance analytics
 - **Government data sync** — daily background job pulls activity data from data.gov.sg APIs
-- **Culture Pass sync note** — SG Culture Pass endpoint may apply bot protection and can block server-side fetches; importer degrades gracefully and skips source when blocked
 - **Location privacy** — only planning area is shared, never exact coordinates

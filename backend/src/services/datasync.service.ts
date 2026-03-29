@@ -42,7 +42,6 @@ const DATA_SOURCES = [
 
 // Singapore bounding box defaults
 const SG_CENTER = { lat: 1.3521, lng: 103.8198 };
-const SG_CULTURE_PASS_BASE = 'https://api.sgculturepass.gov.sg';
 
 export class DataSyncService {
   constructor(private prisma: any) {}
@@ -249,81 +248,58 @@ export class DataSyncService {
   }
 
   private async fetchFromSgCulturePass(source: typeof DATA_SOURCES[0]): Promise<any[]> {
-    const csrfToken = await this.getSgCulturePassCsrfToken();
-    const response = await fetch(`${SG_CULTURE_PASS_BASE}/v1/public/events?page=1&pageSize=200`, {
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Origin: source.baseUrl,
-        Referer: `${source.baseUrl}/events`,
-        ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
-      },
+    return this.fetchFromSgCulturePassSitemap(source);
+  }
+
+  private async fetchFromSgCulturePassSitemap(source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    const response = await fetch(`${source.baseUrl}/sitemap.xml`, {
+      headers: { Accept: 'application/xml,text/xml;q=0.9,*/*;q=0.8' },
       signal: AbortSignal.timeout(30000),
     });
 
     if (!response.ok) {
-      throw new Error(
-        `SG Culture Pass API returned ${response.status}. Public endpoint may be bot-protected; sync skipped safely.`
-      );
+      throw new Error(`SG Culture Pass sitemap returned ${response.status}: ${response.statusText}`);
     }
 
-    const payload = await response.json() as any;
-    const items: any[] = payload?.data?.items || payload?.items || payload?.data || [];
+    const xml = await response.text();
+    const locMatches = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
+    const eventLinks = locMatches
+      .filter((u) => u.includes('/events/'))
+      .filter((u) => !u.includes('/events/undefined'));
 
-    return items
-      .map((item: any) => this.normaliseSgCulturePassRecord(item))
-      .filter((r: any) => r !== null);
-  }
+    const uniqueBySlug = new Map<string, string>();
+    for (const link of eventLinks) {
+      const noQuery = link.split('?')[0];
+      const slug = noQuery.split('/events/')[1];
+      if (!slug) continue;
+      if (!uniqueBySlug.has(slug)) uniqueBySlug.set(slug, noQuery);
+    }
 
-  private async getSgCulturePassCsrfToken(): Promise<string | null> {
-    const response = await fetch(`${SG_CULTURE_PASS_BASE}/api/cfg`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(15000),
-    });
-    const raw = (response.headers as any).getSetCookie?.() as string[] | undefined;
-    const cookieJar = raw && raw.length > 0 ? raw.join('; ') : (response.headers.get('set-cookie') || '');
-    const match = cookieJar.match(/(?:^|\s|;)\s*csrf=([^;]+)/i);
-    return match ? decodeURIComponent(match[1]) : null;
-  }
-
-  private normaliseSgCulturePassRecord(record: any): any {
-    try {
-      const venue = record?.venue || record?.location || {};
-      const latRaw = venue?.latitude ?? record?.latitude ?? SG_CENTER.lat;
-      const lngRaw = venue?.longitude ?? record?.longitude ?? SG_CENTER.lng;
-      const lat = parseFloat(String(latRaw));
-      const lng = parseFloat(String(lngRaw));
-      if (isNaN(lat) || isNaN(lng)) return null;
-      if (lat < 1.1 || lat > 1.5 || lng < 103.5 || lng > 104.1) return null;
-
-      const title = record?.title || record?.name;
-      if (!title) return null;
-
-      const addressParts = [
-        venue?.name,
-        venue?.address,
-        venue?.postalCode ? `Singapore ${venue.postalCode}` : null,
-      ].filter(Boolean);
-
-      const startTime = record?.startDate || record?.startDateTime || null;
-      const endTime = record?.endDate || record?.endDateTime || null;
-      const externalLink = record?.webUrl || record?.eventUrl || record?.url || record?.ticketingUrl || null;
-      const externalId = record?.id || record?.eventId || record?.slug || `${title}-${startTime || ''}-${lat}-${lng}`;
-
+    const records = [...uniqueBySlug.entries()].map(([slug, link]) => {
+      const title = this.titleFromSlug(slug);
       return {
-        externalId: String(externalId),
-        title: String(title).slice(0, 255),
-        description: String(record?.description || record?.summary || 'Culture event from SG Culture Pass').slice(0, 1000),
-        address: String(addressParts.join(', ') || 'Singapore').slice(0, 500),
-        latitude: lat,
-        longitude: lng,
-        externalLink,
-        startTime: startTime ? new Date(startTime) : null,
-        endTime: endTime ? new Date(endTime) : null,
+        externalId: `sgculturepass:${slug}`,
+        title,
+        description: 'Imported from SG Culture Pass sitemap (metadata-limited due to source anti-bot protection).',
+        address: 'Singapore',
+        latitude: SG_CENTER.lat,
+        longitude: SG_CENTER.lng,
+        externalLink: link,
+        startTime: null,
+        endTime: null,
       };
-    } catch {
-      return null;
-    }
+    });
+
+    return records;
+  }
+
+  private titleFromSlug(slug: string): string {
+    const cleaned = slug
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const titled = cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
+    return titled.length > 0 ? titled.slice(0, 255) : 'SG Culture Pass Event';
   }
 
   /**

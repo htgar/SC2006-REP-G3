@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, Trash2 } from 'lucide-react';
+import { RefreshCw, Shield, Trash2 } from 'lucide-react';
 import { adminService } from '../services';
 import { Activity } from '../types';
 import { toast } from 'sonner';
@@ -8,12 +8,19 @@ import { toast } from 'sonner';
 export default function AdminEventsPage() {
   const navigate = useNavigate();
   const [events, setEvents] = useState<Activity[]>([]);
+  const [syncLogs, setSyncLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
 
   const load = async () => {
     setLoading(true);
     try {
-      setEvents(await adminService.listEvents());
+      const [allEvents, logs] = await Promise.all([
+        adminService.listEvents(),
+        adminService.getSyncLogs().catch(() => []),
+      ]);
+      setEvents(allEvents);
+      setSyncLogs(logs);
     } finally {
       setLoading(false);
     }
@@ -32,6 +39,22 @@ export default function AdminEventsPage() {
     }
   };
 
+  const runSync = async () => {
+    setSyncing(true);
+    try {
+      const result = await adminService.triggerSync();
+      toast.success(`Sync done: +${result.added} new, ${result.updated} updated, ${result.flagged} flagged`);
+      if (result.errors?.length) {
+        toast.warning(`Sync completed with ${result.errors.length} source error(s)`);
+      }
+      await load();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to run sync');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   if (loading) {
     return <div className="flex justify-center items-center h-64"><div className="w-8 h-8 border-4 border-[#5661f6] border-t-transparent rounded-full animate-spin" /></div>;
   }
@@ -42,6 +65,36 @@ export default function AdminEventsPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2"><Shield className="h-6 w-6 text-[#5661f6]" /> Admin Event Control</h1>
           <p className="text-sm text-gray-500">Manage all platform events including imported system events</p>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-gray-100">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <p className="font-semibold text-sm text-[#0c1421]">Culture Pass and government sync</p>
+              <p className="text-xs text-gray-500 mt-1">Trigger immediate import and refresh source-backed events.</p>
+            </div>
+            <button
+              onClick={runSync}
+              disabled={syncing}
+              className="px-3 py-2 text-sm bg-[#5661f6] text-white rounded-lg hover:bg-[#4551e6] disabled:opacity-60 flex items-center gap-2"
+            >
+              <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? 'Syncing...' : 'Run Sync Now'}
+            </button>
+          </div>
+          {syncLogs.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-gray-100">
+              <p className="text-xs font-medium text-gray-500 mb-2">Recent sync runs</p>
+              <div className="space-y-1.5">
+                {syncLogs.slice(0, 3).map((log: any) => (
+                  <div key={log.id} className="text-xs text-gray-600 flex items-center justify-between gap-2">
+                    <span className="truncate">{log.dataSource?.name || 'Unknown source'} · {log.status}</span>
+                    <span className="text-gray-400 shrink-0">+{log.recordsAdded || 0} / ~{log.recordsUpdated || 0}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {events.length === 0 ? (
