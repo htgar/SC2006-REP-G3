@@ -158,6 +158,19 @@ npm run dev:frontend   # frontend only → http://localhost:5173
 npm run dev:docker-backend  # backend in docker + frontend local
 ```
 
+### SG Culture Pass scraper (Playwright)
+
+```bash
+cd backend
+npm install
+npm run playwright:install
+npm run scrape:culturepass
+```
+
+For server-side automated sync, keep `CULTUREPASS_USE_PLAYWRIGHT=true` in `backend/.env` and trigger sync from Admin UI (`/admin/events`) or scheduled sync.
+
+If you run backend in Docker (`npm run dev:docker-backend`), Playwright browser binaries are already included in the backend image (`backend/Dockerfile.dev`), so no manual browser install is needed.
+
 ---
 
 ## Environment Variables
@@ -218,6 +231,9 @@ MAX_FILE_SIZE=5242880
 | `OTP_IP_MAX_LOGIN_ATTEMPTS` | No | Max `/auth/login` attempts per IP per window (default `10`) |
 | `OTP_IP_MAX_VERIFY_ATTEMPTS` | No | Max `/auth/login/verify-otp` attempts per IP per window (default `20`) |
 | `OTP_IP_MAX_RESEND_ATTEMPTS` | No | Max `/auth/login/resend-otp` attempts per IP per window (default `8`) |
+| `CULTUREPASS_USE_PLAYWRIGHT` | No | Use browser-based scraping for SG Culture Pass during sync (default `true`) |
+| `CULTUREPASS_MAX_EVENTS` | No | Maximum events captured per scrape run (default `300`) |
+| `CULTUREPASS_HEADLESS` | No | Run Playwright in headless mode (default `true`) |
 
 ---
 

@@ -7,6 +7,8 @@
 
 import prisma from '../utils/prisma';
 import { ActivityCategory, ActivityStatus, DataSourceType, SyncStatus } from '../types/prisma-enums';
+import { config } from '../config';
+import { culturePassScraperService } from './culturepass.scraper';
 
 // data.gov.sg API endpoints (public, no auth required)
 const DATA_SOURCES = [
@@ -248,6 +250,13 @@ export class DataSyncService {
   }
 
   private async fetchFromSgCulturePass(source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    if (config.culturePassUsePlaywright) {
+      const records = await culturePassScraperService.scrapeEvents();
+      if (records.length > 0) {
+        return records;
+      }
+    }
+
     return this.fetchFromSgCulturePassSitemap(source);
   }
 
@@ -275,7 +284,7 @@ export class DataSyncService {
       if (!uniqueBySlug.has(slug)) uniqueBySlug.set(slug, noQuery);
     }
 
-    const records = [...uniqueBySlug.entries()].map(([slug, link]) => {
+    const records = [...uniqueBySlug.entries()].slice(0, config.culturePassMaxEvents).map(([slug, link]) => {
       const title = this.titleFromSlug(slug);
       return {
         externalId: `sgculturepass:${slug}`,

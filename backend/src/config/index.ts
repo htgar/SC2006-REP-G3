@@ -45,6 +45,11 @@ export const config = {
   otpIpMaxVerifyAttempts: parseInt(process.env.OTP_IP_MAX_VERIFY_ATTEMPTS || '20', 10),
   otpIpMaxResendAttempts: parseInt(process.env.OTP_IP_MAX_RESEND_ATTEMPTS || '8', 10),
 
+  // SG Culture Pass scraping
+  culturePassUsePlaywright: (process.env.CULTUREPASS_USE_PLAYWRIGHT || 'true').toLowerCase() === 'true',
+  culturePassMaxEvents: parseInt(process.env.CULTUREPASS_MAX_EVENTS || '300', 10),
+  culturePassHeadless: (process.env.CULTUREPASS_HEADLESS || 'true').toLowerCase() === 'true',
+
   // TODO: Add data.gov.sg API configuration
   // dataGovSgApiKey: process.env.DATA_GOV_SG_API_KEY,
 };
