@@ -1,4 +1,4 @@
-import { chromium, type Response } from 'playwright';
+import { chromium } from 'playwright';
 import { config } from '../config';
 
 const CULTURE_PASS_BASE = 'https://www.sgculturepass.gov.sg';
@@ -15,50 +15,18 @@ export type CulturePassRecord = {
   endTime: Date | null;
 };
 
-type RawEvent = {
-  documentId?: string;
-  title?: string;
-  description?: string;
-  content?: string;
-  url?: string;
-  startDate?: string;
-  endDate?: string;
-  lastUpdated?: string;
-  price?: number | string;
-  categories?: string[];
-  keywords?: string[];
-  customFilter1?: string[];
-  customFilter2?: string[];
-  customFilter3?: string[];
-  customFilter4?: string[];
-  customFilter5?: string[];
-  resultSource?: string;
-
-  // fallback fields when source shape changes
-  eventId?: string;
-  id?: string;
-  slug?: string;
-  venue?: string;
-  location?: string;
-  address?: string;
-  LAT?: number | string;
-  LON?: number | string;
-  lat?: number | string;
-  lng?: number | string;
-  eventDate?: string;
+type DetailPayload = {
+  title: string;
+  description: string;
+  dateText: string;
+  venueText: string;
+  ratingText: string;
+  languageText: string;
+  durationText: string;
+  priceText: string;
 };
 
-function parseSgLatLng(latRaw: unknown, lngRaw: unknown): { lat: number; lng: number } {
-  const lat = Number(latRaw);
-  const lng = Number(lngRaw);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return { lat: 1.3521, lng: 103.8198 };
-  }
-  if (lat < 1.1 || lat > 1.5 || lng < 103.5 || lng > 104.1) {
-    return { lat: 1.3521, lng: 103.8198 };
-  }
-  return { lat, lng };
-}
+const SG_CENTER = { lat: 1.3521, lng: 103.8198 };
 
 function toDateOrNull(value?: string): Date | null {
   if (!value) return null;
@@ -67,40 +35,41 @@ function toDateOrNull(value?: string): Date | null {
   return date;
 }
 
-function extractVenueOrAddress(raw: RawEvent): string {
-  if (raw.address) return String(raw.address).trim();
-  if (raw.venue) return String(raw.venue).trim();
-  if (raw.location) return String(raw.location).trim();
-
-  const text = String(raw.content || '');
-  const venueMatch = text.match(/\b(?:Venue|Location)\s*:\s*([^\n\r]+)/i);
-  if (venueMatch?.[1]) return venueMatch[1].trim().slice(0, 500);
-
-  return 'Singapore';
+function normalizeEventUrl(href: string): string {
+  try {
+    const parsed = new URL(href, CULTURE_PASS_BASE);
+    parsed.searchParams.set('lang', 'en');
+    return parsed.toString();
+  } catch {
+    return `${CULTURE_PASS_BASE}/events?lang=en`;
+  }
 }
 
-function buildDescription(raw: RawEvent): string {
-  const base = String(raw.content || raw.description || 'Imported from SG Culture Pass').trim();
-  const parts: string[] = [base];
+function buildDescription(detail: DetailPayload): string {
+  const parts: string[] = [];
+  if (detail.description) parts.push(detail.description);
+  if (detail.dateText) parts.push(`Dates: ${detail.dateText}`);
+  if (detail.venueText) parts.push(`Venue: ${detail.venueText}`);
+  if (detail.languageText) parts.push(`Language: ${detail.languageText}`);
+  if (detail.durationText) parts.push(`Duration: ${detail.durationText}`);
+  if (detail.ratingText) parts.push(`Rating: ${detail.ratingText}`);
+  if (detail.priceText) parts.push(`Price: ${detail.priceText}`);
 
-  const price = raw.price;
-  if (price !== undefined && price !== null && String(price).trim() !== '') {
-    parts.push(`Price: ${price}`);
-  }
-  if (Array.isArray(raw.customFilter2) && raw.customFilter2.length > 0) {
-    parts.push(`Language: ${raw.customFilter2.join(', ')}`);
-  }
-  if (Array.isArray(raw.customFilter3) && raw.customFilter3.length > 0) {
-    parts.push(`Accessibility: ${raw.customFilter3.join(', ')}`);
-  }
-  if (Array.isArray(raw.categories) && raw.categories.length > 0) {
-    parts.push(`Categories: ${raw.categories.join(', ')}`);
-  }
-  if (Array.isArray(raw.keywords) && raw.keywords.length > 0) {
-    parts.push(`Keywords: ${raw.keywords.join(', ')}`);
+  if (parts.length === 0) {
+    return 'Imported from SG Culture Pass';
   }
 
   return parts.join('\n').slice(0, 1000);
+}
+
+function slugFromHref(href: string): string {
+  try {
+    const url = new URL(href, CULTURE_PASS_BASE);
+    const match = url.pathname.match(/^\/events\/([^/]+)$/);
+    return match?.[1]?.trim() || '';
+  } catch {
+    return '';
+  }
 }
 
 export class CulturePassScraperService {
@@ -113,88 +82,104 @@ export class CulturePassScraperService {
     });
 
     const page = await context.newPage();
-    await page.goto(`${CULTURE_PASS_BASE}/events?lang=en`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const listUrl = `${CULTURE_PASS_BASE}/events?lang=en&sortBy=DateEarliestToLatest`;
+    const slugs = new Map<string, string>();
 
-    const sortEncoded = encodeURIComponent(JSON.stringify([
-      { key: 'endDate', order: 'asc' },
-      { key: 'startDate', order: 'desc' },
-      { key: 'title', order: 'asc' },
-    ]));
+    for (let p = 1; slugs.size < maxEvents; p++) {
+      const pageUrl = `${listUrl}&page=${p}`;
+      await page.goto(pageUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.waitForTimeout(250);
 
-    const initial = await page.evaluate(async ({ sort }) => {
-      const r = await fetch(`https://api.sgculturepass.gov.sg/v1/search?searchText=&page=1&pageSize=1&sort=${sort}`, {
-        headers: { accept: 'application/json, text/plain, */*' },
+      const links = await page.evaluate(() => {
+        const doc = (globalThis as any).document;
+        const anchors = Array.from(doc.querySelectorAll('a[href^="/events/"]')) as any[];
+        return anchors
+          .map((a) => String(a?.getAttribute?.('href') || ''))
+          .filter(Boolean);
       });
-      const j: any = await r.json().catch(() => ({}));
-      return {
-        status: r.status,
-        total: Number(j?.data?.totalNumberOfResults || 0),
-      };
-    }, { sort: sortEncoded });
 
-    if (initial.status !== 200 || initial.total <= 0) {
-      await context.close();
-      await browser.close();
-      return [];
-    }
-
-    const pageSize = 50;
-    const pages = Math.max(1, Math.ceil(Math.min(initial.total, maxEvents) / pageSize));
-    const collected: RawEvent[] = [];
-
-    for (let p = 1; p <= pages; p++) {
-      const batch = await page.evaluate(async ({ pageNum, size, sort }) => {
-        const r = await fetch(`https://api.sgculturepass.gov.sg/v1/search?searchText=&page=${pageNum}&pageSize=${size}&sort=${sort}`, {
-          headers: { accept: 'application/json, text/plain, */*' },
-        });
-        if (!r.ok) return [];
-        const j: any = await r.json().catch(() => ({}));
-        return Array.isArray(j?.data?.resultItems) ? j.data.resultItems : [];
-      }, { pageNum: p, size: pageSize, sort: sortEncoded });
-
-      for (const item of batch as RawEvent[]) {
-        if (item && typeof item === 'object') collected.push(item);
-        if (collected.length >= maxEvents) break;
+      const before = slugs.size;
+      for (const href of links) {
+        const slug = slugFromHref(href);
+        if (!slug || slugs.has(slug)) continue;
+        slugs.set(slug, normalizeEventUrl(href));
+        if (slugs.size >= maxEvents) break;
       }
-      if (collected.length >= maxEvents) break;
-      await page.waitForTimeout(150);
+
+      if (slugs.size === before) break;
     }
 
-    const dedup = new Map<string, RawEvent>();
-    for (const raw of collected) {
-      const key = String(raw.documentId || raw.eventId || raw.id || raw.slug || raw.title || '').trim();
-      if (!key) continue;
-      if (!dedup.has(key)) dedup.set(key, raw);
-      if (dedup.size >= maxEvents) break;
+    const records: CulturePassRecord[] = [];
+    for (const [slug, externalLink] of slugs.entries()) {
+      await page.goto(externalLink, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.waitForTimeout(200);
+
+      const detail = await page.evaluate<DetailPayload>(() => {
+        const doc = (globalThis as any).document;
+        const norm = (v: string | null | undefined) => (v || '').replace(/\s+/g, ' ').trim();
+        const byLabel = (label: string) => {
+          const h5 = (Array.from(doc.querySelectorAll('h5')) as any[])
+            .find((el: any) => norm(el?.textContent).toLowerCase() === label.toLowerCase());
+          if (!h5) return '';
+          const sib = h5.nextElementSibling;
+          return norm(sib?.textContent as string | undefined);
+        };
+
+        const title = norm(doc.querySelector('main p')?.textContent as string | undefined)
+          || norm(doc.querySelector('h1,h2,h3')?.textContent as string | undefined);
+
+        const description = (() => {
+          const heading = (Array.from(doc.querySelectorAll('h4')) as any[])
+            .find((el: any) => norm(el?.textContent).toLowerCase() === 'description');
+          if (!heading) return '';
+          const lines: string[] = [];
+          let node: any = heading.nextElementSibling;
+          while (node) {
+            if (String(node.tagName || '').toLowerCase() === 'h4') break;
+            const text = norm(node.textContent as string | undefined);
+            if (text) lines.push(text);
+            node = node.nextElementSibling;
+          }
+          return lines.join('\n').trim();
+        })();
+
+        const priceText = norm((Array.from(doc.querySelectorAll('p,span,div')) as any[])
+          .find((el: any) => /from\s*\$\s*\d+/i.test(norm(el?.textContent)))?.textContent as string | undefined);
+
+        return {
+          title,
+          description,
+          dateText: byLabel('Dates'),
+          venueText: byLabel('Location'),
+          ratingText: byLabel('Rating'),
+          languageText: byLabel('Language'),
+          durationText: byLabel('Duration'),
+          priceText,
+        };
+      });
+
+      if (!detail.title) continue;
+
+      records.push({
+        externalId: `sgculturepass:${slug}`,
+        title: detail.title.slice(0, 255),
+        description: buildDescription(detail),
+        address: (detail.venueText || 'Singapore').slice(0, 500),
+        latitude: SG_CENTER.lat,
+        longitude: SG_CENTER.lng,
+        externalLink,
+        startTime: toDateOrNull(detail.dateText),
+        endTime: null,
+      });
+
+      if (records.length >= maxEvents) break;
+      await page.waitForTimeout(150);
     }
 
     await context.close();
     await browser.close();
 
-    const normalized: CulturePassRecord[] = [];
-    for (const raw of dedup.values()) {
-      const id = String(raw.documentId || raw.eventId || raw.id || raw.slug || raw.title || '').trim();
-      const title = String(raw.title || '').trim();
-      if (!id || !title) continue;
-
-      const { lat, lng } = parseSgLatLng(raw.LAT ?? raw.lat, raw.LON ?? raw.lng);
-      const slug = String(raw.slug || raw.documentId || raw.eventId || raw.id || '').trim();
-      const externalLink = raw.url || (slug ? `${CULTURE_PASS_BASE}/events/${slug}` : `${CULTURE_PASS_BASE}/events`);
-
-      normalized.push({
-        externalId: `sgculturepass:${id}`,
-        title: title.slice(0, 255),
-        description: buildDescription(raw),
-        address: extractVenueOrAddress(raw),
-        latitude: lat,
-        longitude: lng,
-        externalLink,
-        startTime: toDateOrNull(raw.startDate || raw.eventDate),
-        endTime: toDateOrNull(raw.endDate),
-      });
-    }
-
-    return normalized;
+    return records;
   }
 }
 
