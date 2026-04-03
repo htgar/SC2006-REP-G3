@@ -70,8 +70,8 @@ export default function AdminEventsPage() {
         <div className="bg-white rounded-2xl p-4 border border-gray-100">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <p className="font-semibold text-sm text-[#0c1421]">Culture Pass and government sync</p>
-              <p className="text-xs text-gray-500 mt-1">Trigger immediate import and refresh source-backed events.</p>
+              <p className="font-semibold text-sm text-[#0c1421]">Culture Pass, Eventbrite and government sync</p>
+              <p className="text-xs text-gray-500 mt-1">Trigger immediate import and refresh source-backed events in Explore and Admin views.</p>
             </div>
             <button
               onClick={runSync}

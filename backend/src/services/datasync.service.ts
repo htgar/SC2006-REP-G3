@@ -9,6 +9,7 @@ import prisma from '../utils/prisma';
 import { ActivityCategory, ActivityStatus, DataSourceType, SyncStatus } from '../types/prisma-enums';
 import { config } from '../config';
 import { culturePassScraperService } from './culturepass.scraper';
+import { eventbriteScraperService } from './eventbrite.scraper';
 
 // data.gov.sg API endpoints (public, no auth required)
 const DATA_SOURCES = [
@@ -38,6 +39,13 @@ const DATA_SOURCES = [
     provider: 'National Arts Council',
     baseUrl: 'https://www.sgculturepass.gov.sg',
     resourceId: 'sgculturepass-scrape',
+    category: ActivityCategory.CULTURE,
+  },
+  {
+    name: 'Eventbrite Singapore Events',
+    provider: 'Eventbrite',
+    baseUrl: 'https://www.eventbrite.sg',
+    resourceId: 'eventbrite-sg-scrape',
     category: ActivityCategory.CULTURE,
   },
 ];
@@ -226,6 +234,10 @@ export class DataSyncService {
       return this.fetchFromSgCulturePass(source);
     }
 
+    if (source.name === 'Eventbrite Singapore Events') {
+      return this.fetchFromEventbrite(source);
+    }
+
     const url = `${source.baseUrl}?resource_id=${source.resourceId}&limit=1000`;
 
     const response = await fetch(url, {
@@ -251,9 +263,13 @@ export class DataSyncService {
 
   private async fetchFromSgCulturePass(source: typeof DATA_SOURCES[0]): Promise<any[]> {
     if (config.culturePassUsePlaywright) {
-      const records = await culturePassScraperService.scrapeEvents();
-      if (records.length > 0) {
-        return records;
+      try {
+        const records = await culturePassScraperService.scrapeEvents();
+        if (records.length > 0) {
+          return records;
+        }
+      } catch (err: any) {
+        console.warn(`[DataSync] SG Culture Pass Playwright scrape failed, falling back to sitemap: ${err?.message || err}`);
       }
     }
 
@@ -300,6 +316,91 @@ export class DataSyncService {
     });
 
     return records;
+  }
+
+  private async fetchFromEventbrite(source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    if (config.eventbriteUsePlaywright) {
+      try {
+        const records = await eventbriteScraperService.scrapeEvents();
+        if (records.length > 0) {
+          return records;
+        }
+      } catch (err: any) {
+        console.warn(`[DataSync] Eventbrite Playwright scrape failed, falling back to alternative: ${err?.message || err}`);
+      }
+    }
+
+    return this.fetchFromEventbriteSitemap(source);
+  }
+
+  private async fetchFromEventbriteSitemap(source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    // Eventbrite doesn't have a traditional sitemap, so we'll try to get basic event listings
+    // from their Singapore events page
+    try {
+      const response = await fetch(`${source.baseUrl}/d/singapore--singapore/events/`, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+        signal: AbortSignal.timeout(30000),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Eventbrite returned ${response.status}: ${response.statusText}`);
+      }
+
+      const html = await response.text();
+
+      // Extract event URLs from the HTML (basic regex approach as fallback)
+      const eventUrlRegex = /href="([^"]*\/e\/[^"]*-tickets-\d+[^"]*)"/g;
+      const matches = [...html.matchAll(eventUrlRegex)].map(m => m[1]);
+
+      const uniqueUrls = [...new Set(matches
+        .filter(url => url.includes('/e/'))
+        .slice(0, config.eventbriteMaxEvents || 50)
+      )];
+
+      const records = uniqueUrls.map((url, index) => {
+        const fullUrl = url.startsWith('http') ? url : `${source.baseUrl}${url}`;
+        const title = this.extractTitleFromUrl(url) || `Eventbrite Event ${index + 1}`;
+
+        return {
+          externalId: `eventbrite:fallback:${index}`,
+          title,
+          description: 'Imported from Eventbrite Singapore (limited metadata due to scraping restrictions).',
+          address: 'Singapore',
+          latitude: SG_CENTER.lat,
+          longitude: SG_CENTER.lng,
+          externalLink: fullUrl,
+          startTime: null,
+          endTime: null,
+        };
+      });
+
+      return records;
+    } catch (err: any) {
+      console.warn(`[DataSync] Eventbrite fallback scraping failed: ${err.message}`);
+      return [];
+    }
+  }
+
+  private extractTitleFromUrl(url: string): string {
+    try {
+      // Extract title from Eventbrite URL format: /e/event-name-tickets-123456789
+      const match = url.match(/\/e\/([^-]+(?:-[^-]+)*)-tickets/);
+      if (match) {
+        const slug = match[1];
+        const cleaned = slug
+          .replace(/-/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const titled = cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
+        return titled.length > 0 ? titled.slice(0, 255) : 'Eventbrite Event';
+      }
+    } catch {
+      // Ignore errors
+    }
+    return 'Eventbrite Event';
   }
 
   private titleFromSlug(slug: string): string {

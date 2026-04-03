@@ -15,6 +15,7 @@
     "db:push": "prisma db push",
     "db:seed": "ts-node --transpile-only prisma/seed.ts",
     "scrape:culturepass": "ts-node --transpile-only src/scripts/scrape-culturepass.ts",
+    "scrape:eventbrite": "ts-node --transpile-only src/scripts/scrape-eventbrite.ts",
     "playwright:install": "playwright install chromium"
   },
   "dependencies": {
