@@ -16,6 +16,9 @@
     "db:seed": "ts-node --transpile-only prisma/seed.ts",
     "scrape:culturepass": "ts-node --transpile-only src/scripts/scrape-culturepass.ts",
     "scrape:eventbrite": "ts-node --transpile-only src/scripts/scrape-eventbrite.ts",
+    "scrape:visitsingapore": "ts-node --transpile-only src/scripts/scrape-visitsingapore.ts",
+    "scrape:kallang": "ts-node --transpile-only src/scripts/scrape-kallang.ts",
+    "scrape:esplanade": "ts-node --transpile-only src/scripts/scrape-esplanade.ts",
     "playwright:install": "playwright install chromium"
   },
   "dependencies": {

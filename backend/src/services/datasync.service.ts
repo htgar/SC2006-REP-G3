@@ -10,6 +10,9 @@ import { ActivityCategory, ActivityStatus, DataSourceType, SyncStatus } from '..
 import { config } from '../config';
 import { culturePassScraperService } from './culturepass.scraper';
 import { eventbriteScraperService } from './eventbrite.scraper';
+import { visitSingaporeScraperService } from './visitsingapore.scraper';
+import { kallangScraperService } from './kallang.scraper';
+import { esplanadeScraperService } from './esplanade.scraper';
 
 // data.gov.sg API endpoints (public, no auth required)
 const DATA_SOURCES = [
@@ -46,6 +49,27 @@ const DATA_SOURCES = [
     provider: 'Eventbrite',
     baseUrl: 'https://www.eventbrite.sg',
     resourceId: 'eventbrite-sg-scrape',
+    category: ActivityCategory.CULTURE,
+  },
+  {
+    name: 'VisitSingapore Happenings',
+    provider: 'Singapore Tourism Board',
+    baseUrl: 'https://www.visitsingapore.com',
+    resourceId: 'visitsingapore-happenings-scrape',
+    category: ActivityCategory.CULTURE,
+  },
+  {
+    name: 'The Kallang Events',
+    provider: 'The Kallang',
+    baseUrl: 'https://www.thekallang.com.sg',
+    resourceId: 'kallang-events-scrape',
+    category: ActivityCategory.SPORTS,
+  },
+  {
+    name: 'Esplanade Events',
+    provider: 'Esplanade',
+    baseUrl: 'https://www.esplanade.com',
+    resourceId: 'esplanade-events-scrape',
     category: ActivityCategory.CULTURE,
   },
 ];
@@ -238,6 +262,18 @@ export class DataSyncService {
       return this.fetchFromEventbrite(source);
     }
 
+    if (source.name === 'VisitSingapore Happenings') {
+      return this.fetchFromVisitSingapore(source);
+    }
+
+    if (source.name === 'The Kallang Events') {
+      return this.fetchFromKallang(source);
+    }
+
+    if (source.name === 'Esplanade Events') {
+      return this.fetchFromEsplanade(source);
+    }
+
     const url = `${source.baseUrl}?resource_id=${source.resourceId}&limit=1000`;
 
     const response = await fetch(url, {
@@ -262,60 +298,12 @@ export class DataSyncService {
   }
 
   private async fetchFromSgCulturePass(source: typeof DATA_SOURCES[0]): Promise<any[]> {
-    if (config.culturePassUsePlaywright) {
-      try {
-        const records = await culturePassScraperService.scrapeEvents();
-        if (records.length > 0) {
-          return records;
-        }
-      } catch (err: any) {
-        console.warn(`[DataSync] SG Culture Pass Playwright scrape failed, falling back to sitemap: ${err?.message || err}`);
-      }
+    const records = await culturePassScraperService.scrapeEvents(config.culturePassMaxEvents);
+    if (records.length > 0) {
+      return records;
     }
 
-    return this.fetchFromSgCulturePassSitemap(source);
-  }
-
-  private async fetchFromSgCulturePassSitemap(source: typeof DATA_SOURCES[0]): Promise<any[]> {
-    const response = await fetch(`${source.baseUrl}/sitemap.xml`, {
-      headers: { Accept: 'application/xml,text/xml;q=0.9,*/*;q=0.8' },
-      signal: AbortSignal.timeout(30000),
-    });
-
-    if (!response.ok) {
-      throw new Error(`SG Culture Pass sitemap returned ${response.status}: ${response.statusText}`);
-    }
-
-    const xml = await response.text();
-    const locMatches = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
-    const eventLinks = locMatches
-      .filter((u) => u.includes('/events/'))
-      .filter((u) => !u.includes('/events/undefined'));
-
-    const uniqueBySlug = new Map<string, string>();
-    for (const link of eventLinks) {
-      const noQuery = link.split('?')[0];
-      const slug = noQuery.split('/events/')[1];
-      if (!slug) continue;
-      if (!uniqueBySlug.has(slug)) uniqueBySlug.set(slug, noQuery);
-    }
-
-    const records = [...uniqueBySlug.entries()].slice(0, config.culturePassMaxEvents).map(([slug, link]) => {
-      const title = this.titleFromSlug(slug);
-      return {
-        externalId: `sgculturepass:${slug}`,
-        title,
-        description: 'Imported from SG Culture Pass sitemap (metadata-limited due to source anti-bot protection).',
-        address: 'Singapore',
-        latitude: SG_CENTER.lat,
-        longitude: SG_CENTER.lng,
-        externalLink: link,
-        startTime: null,
-        endTime: null,
-      };
-    });
-
-    return records;
+    throw new Error('SG Culture Pass returned 0 records from site pages');
   }
 
   private async fetchFromEventbrite(source: typeof DATA_SOURCES[0]): Promise<any[]> {
@@ -331,6 +319,24 @@ export class DataSyncService {
     }
 
     return this.fetchFromEventbriteSitemap(source);
+  }
+
+  private async fetchFromVisitSingapore(_source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    const records = await visitSingaporeScraperService.scrapeEvents(config.visitSingaporeMaxEvents);
+    if (records.length > 0) return records;
+    throw new Error('VisitSingapore returned 0 records');
+  }
+
+  private async fetchFromKallang(_source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    const records = await kallangScraperService.scrapeEvents(config.kallangMaxEvents);
+    if (records.length > 0) return records;
+    throw new Error('The Kallang returned 0 records');
+  }
+
+  private async fetchFromEsplanade(_source: typeof DATA_SOURCES[0]): Promise<any[]> {
+    const records = await esplanadeScraperService.scrapeEvents(config.esplanadeMaxEvents);
+    if (records.length > 0) return records;
+    throw new Error('Esplanade returned 0 records');
   }
 
   private async fetchFromEventbriteSitemap(source: typeof DATA_SOURCES[0]): Promise<any[]> {
@@ -401,15 +407,6 @@ export class DataSyncService {
       // Ignore errors
     }
     return 'Eventbrite Event';
-  }
-
-  private titleFromSlug(slug: string): string {
-    const cleaned = slug
-      .replace(/[_-]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const titled = cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
-    return titled.length > 0 ? titled.slice(0, 255) : 'SG Culture Pass Event';
   }
 
   /**

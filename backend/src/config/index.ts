@@ -50,10 +50,19 @@ export const config = {
   eventbriteMaxEvents: parseInt(process.env.EVENTBRITE_MAX_EVENTS || '300', 10),
   eventbriteHeadless: (process.env.EVENTBRITE_HEADLESS || 'true').toLowerCase() === 'true',
 
-  // SG Culture Pass scraping (legacy)
+  // SG Culture Pass scraping
   culturePassUsePlaywright: (process.env.CULTUREPASS_USE_PLAYWRIGHT || 'true').toLowerCase() === 'true',
   culturePassMaxEvents: parseInt(process.env.CULTUREPASS_MAX_EVENTS || '300', 10),
   culturePassHeadless: (process.env.CULTUREPASS_HEADLESS || 'true').toLowerCase() === 'true',
+
+  // VisitSingapore scraping
+  visitSingaporeMaxEvents: parseInt(process.env.VISITSINGAPORE_MAX_EVENTS || '200', 10),
+
+  // The Kallang scraping
+  kallangMaxEvents: parseInt(process.env.KALLANG_MAX_EVENTS || '120', 10),
+
+  // Esplanade scraping
+  esplanadeMaxEvents: parseInt(process.env.ESPLANADE_MAX_EVENTS || '120', 10),
 
   // TODO: Add data.gov.sg API configuration
   // dataGovSgApiKey: process.env.DATA_GOV_SG_API_KEY,

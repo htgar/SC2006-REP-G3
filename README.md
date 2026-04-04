@@ -180,6 +180,30 @@ npm run scrape:eventbrite
 
 For server-side automated sync, keep `EVENTBRITE_USE_PLAYWRIGHT=true` in `backend/.env` and trigger sync from Admin UI (`/admin/events`) or scheduled sync.
 
+### VisitSingapore scraper
+
+```bash
+cd backend
+npm install
+npm run scrape:visitsingapore
+```
+
+### The Kallang scraper
+
+```bash
+cd backend
+npm install
+npm run scrape:kallang
+```
+
+### Esplanade scraper
+
+```bash
+cd backend
+npm install
+npm run scrape:esplanade
+```
+
 If you run backend in Docker (`npm run dev:docker-backend`), Playwright browser binaries are already included in the backend image (`backend/Dockerfile.dev`), so no manual browser install is needed.
 
 ---
@@ -248,6 +272,9 @@ MAX_FILE_SIZE=5242880
 | `EVENTBRITE_USE_PLAYWRIGHT` | No | Use browser-based scraping for Eventbrite during sync (default `true`) |
 | `EVENTBRITE_MAX_EVENTS` | No | Maximum events captured per scrape run (default `300`) |
 | `EVENTBRITE_HEADLESS` | No | Run Playwright in headless mode (default `true`) |
+| `VISITSINGAPORE_MAX_EVENTS` | No | Maximum events captured from VisitSingapore per scrape run (default `200`) |
+| `KALLANG_MAX_EVENTS` | No | Maximum events captured from The Kallang per scrape run (default `120`) |
+| `ESPLANADE_MAX_EVENTS` | No | Maximum events captured from Esplanade per scrape run (default `120`) |
 
 ---
 
