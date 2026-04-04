@@ -169,6 +169,7 @@ export class DataSyncService {
               data: {
                 title: record.title,
                 description: record.description,
+                category: (record.category as ActivityCategory) || source.category,
                 address: record.address,
                 latitude: record.latitude,
                 longitude: record.longitude,
@@ -189,7 +190,7 @@ export class DataSyncService {
               data: {
                 title: record.title,
                 description: record.description,
-                category: source.category,
+                category: (record.category as ActivityCategory) || source.category,
                 address: record.address,
                 latitude: record.latitude,
                 longitude: record.longitude,

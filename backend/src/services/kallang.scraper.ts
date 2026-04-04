@@ -1,3 +1,5 @@
+import { ActivityCategory } from '../types/prisma-enums';
+
 const KALLANG_EVENTS_URL = 'https://www.thekallang.com.sg/events';
 
 export type KallangRecord = {
@@ -10,6 +12,7 @@ export type KallangRecord = {
   externalLink: string;
   startTime: Date | null;
   endTime: Date | null;
+  category: ActivityCategory;
 };
 
 const SG_CENTER = { lat: 1.3521, lng: 103.8198 };
@@ -37,6 +40,28 @@ function makeId(url: string): string {
   } catch {
     return `kallang:${Buffer.from(url).toString('base64').slice(0, 12)}`;
   }
+}
+
+function inferCategory(title: string, description: string): ActivityCategory {
+  const text = `${title} ${description}`.toLowerCase();
+
+  if (/\b(football|soccer|basketball|badminton|swim|swimming|marathon|athlet|sport|stadium|training|gym|fitness|tournament|cup|league|run|cycling|bike)\b/.test(text)) {
+    return ActivityCategory.SPORTS;
+  }
+
+  if (/\b(concert|music|orchestra|choir|dance|theatre|theater|art|festival|exhibition|comedy|film|musical|performance)\b/.test(text)) {
+    return ActivityCategory.CULTURE;
+  }
+
+  if (/\b(workshop|talk|seminar|conference|masterclass|course|lesson|bootcamp)\b/.test(text)) {
+    return ActivityCategory.EDUCATION;
+  }
+
+  if (/\b(family|kids|children|child|youth)\b/.test(text)) {
+    return ActivityCategory.FAMILY;
+  }
+
+  return ActivityCategory.OTHER;
 }
 
 export class KallangScraperService {
@@ -83,6 +108,7 @@ export class KallangScraperService {
           externalLink,
           startTime: parseDateText(timeText),
           endTime: null,
+          category: inferCategory(title, desc),
         });
 
         if (records.length >= maxEvents) break;
