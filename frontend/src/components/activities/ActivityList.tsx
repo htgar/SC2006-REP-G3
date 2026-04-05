@@ -3,26 +3,18 @@
  * FR 2.3: List view toggle
  */
 
-import React from 'react';
 import ActivityCard from './ActivityCard';
+import { Activity } from '../../types';
 
 interface ActivityListProps {
-  activities: Array<{
-    activityId: number;
-    title: string;
-    category: string;
-    address: string;
-    startTime: string | Date;
-    imageUrl?: string;
-    interestedCount?: number;
-  }>;
+  activities: Activity[];
   layout?: 'grid' | 'list';
 }
 
-const ActivityList: React.FC<ActivityListProps> = ({
+const ActivityList = ({
   activities,
   layout = 'grid',
-}) => {
+}: ActivityListProps) => {
   if (activities.length === 0) {
     return (
       <div className="h-full flex items-center justify-center text-gray-500">
@@ -46,9 +38,8 @@ const ActivityList: React.FC<ActivityListProps> = ({
       >
         {activities.map((activity) => (
           <ActivityCard
-            key={activity.activityId}
+            key={activity.id}
             activity={activity}
-            variant={layout === 'list' ? 'compact' : 'default'}
           />
         ))}
       </div>
