@@ -12,6 +12,7 @@ A community activity discovery platform for Singapore. GoJio lets residents brow
 - [Setup](#setup)
 - [Running the App](#running-the-app)
 - [Environment Variables](#environment-variables)
+- [Deployment Targets](#deployment-targets)
 - [Database](#database)
 - [API Overview](#api-overview)
 - [Test Accounts](#test-accounts)
@@ -336,6 +337,53 @@ Paste the output as the value of `JWT_SECRET` in `backend/.env`.
 | `backend/uploads/` | **No** | User-uploaded content |
 
 ---
+
+## Deployment Targets
+
+Production deployment files are under `deploy/`.
+
+```bash
+# First-time setup: create env files from examples
+npm run deploy:env:setup
+```
+
+### Target 1 — Cloudflare Pages frontend + backend through Tailscale Funnel
+
+1. Build/deploy frontend in Cloudflare Pages from `frontend/`.
+2. Set Pages env variable `VITE_API_URL` to your Funnel URL, e.g. `https://<funnel-domain>/api`.
+3. On backend host, configure `deploy/env/backend.common.env` and `deploy/env/backend.funnel.env`.
+4. Start stack:
+
+```bash
+npm run deploy:funnel:up
+```
+
+Expose backend via Tailscale Funnel to the backend host/port from `backend.funnel.env`.
+
+### Target 2 — Intranet-only VPS full Docker stack (backup)
+
+1. Configure `deploy/env/backend.common.env` and `deploy/env/backend.vps.env`.
+2. Bind frontend to private intranet IP in `backend.vps.env` (`VPS_FRONTEND_BIND_IP`).
+3. Start stack:
+
+```bash
+npm run deploy:vps:up
+```
+
+This target serves frontend from Docker Nginx and proxies `/api`, `/socket.io`, and `/uploads` to the backend container.
+
+### Deployment env files
+
+- `deploy/env/backend.common.env`: shared backend + DB/Redis env values.
+- `deploy/env/backend.funnel.env`: Funnel-only overrides (`FRONTEND_URL`, backend bind/port).
+- `deploy/env/backend.vps.env`: VPS-only overrides (`FRONTEND_URL`, frontend bind/port, `VPS_VITE_API_URL`).
+
+### Stop stacks
+
+```bash
+npm run deploy:funnel:down
+npm run deploy:vps:down
+```
 
 ## Database
 

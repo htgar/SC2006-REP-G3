@@ -25,7 +25,12 @@
     "db:migrate": "npm run db:migrate --workspace=backend",
     "db:push": "npm run db:push --workspace=backend",
     "db:seed": "npm run db:seed --workspace=backend",
-    "postinstall": "npm run db:generate --workspace=backend"
+    "postinstall": "npm run db:generate --workspace=backend",
+    "deploy:env:setup": "bash -lc 'test -f deploy/env/backend.common.env || cp deploy/env/backend.common.example.env deploy/env/backend.common.env; test -f deploy/env/backend.funnel.env || cp deploy/env/backend.funnel.example.env deploy/env/backend.funnel.env; test -f deploy/env/backend.vps.env || cp deploy/env/backend.vps.example.env deploy/env/backend.vps.env'",
+    "deploy:funnel:up": "docker compose -f deploy/docker-compose.base.yml -f deploy/docker-compose.funnel.yml up -d",
+    "deploy:funnel:down": "docker compose -f deploy/docker-compose.base.yml -f deploy/docker-compose.funnel.yml down",
+    "deploy:vps:up": "docker compose -f deploy/docker-compose.base.yml -f deploy/docker-compose.vps.yml up -d",
+    "deploy:vps:down": "docker compose -f deploy/docker-compose.base.yml -f deploy/docker-compose.vps.yml down"
   },
   "devDependencies": {
     "concurrently": "^8.2.0",
