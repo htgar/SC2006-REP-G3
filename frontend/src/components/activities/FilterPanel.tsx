@@ -33,7 +33,8 @@ const PLANNING_AREAS = [
   'Toa Payoh', 'Tuas', 'Western Islands', 'Western Water Catchment', 'Woodlands', 'Yishun',
 ];
 const RADII = [{ value: 'All', label: 'Any distance' }, { value: '1', label: '1 km' },
-  { value: '2', label: '2 km' }, { value: '5', label: '5 km' }];
+  { value: '2', label: '2 km' }, { value: '5', label: '5 km' },
+  { value: '10', label: '10 km' }, { value: '20', label: '20 km' }];
 const SORT_OPTIONS = [{ value: 'recent', label: 'Most recent' }, { value: 'popular', label: 'Most popular' },
   { value: 'upcoming', label: 'Upcoming' }];
 const SOURCE_OPTIONS = [
@@ -83,35 +84,35 @@ export const FilterPanel: React.FC<Props> = ({ filters, onChange, show, onToggle
                 <label className="text-xs font-medium text-gray-600 mb-1 block">Category</label>
                 <Select value={filters.category} onValueChange={v => onChange({ ...filters, category: v })}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>{CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  <SelectContent className="max-h-48 overflow-y-auto">{CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>
                 <label className="text-xs font-medium text-gray-600 mb-1 block">Planning Area</label>
                 <Select value={filters.planningArea} onValueChange={v => onChange({ ...filters, planningArea: v })}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>{PLANNING_AREAS.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
+                  <SelectContent className="max-h-60 overflow-y-auto">{PLANNING_AREAS.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>
                 <label className="text-xs font-medium text-gray-600 mb-1 block">Distance</label>
                 <Select value={filters.radiusKm} onValueChange={v => onChange({ ...filters, radiusKm: v })}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>{RADII.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent>
+                  <SelectContent className="max-h-48 overflow-y-auto">{RADII.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>
                 <label className="text-xs font-medium text-gray-600 mb-1 block">Sort by</label>
                 <Select value={filters.sortBy} onValueChange={v => onChange({ ...filters, sortBy: v })}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>{SORT_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
+                  <SelectContent className="max-h-48 overflow-y-auto">{SORT_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="col-span-2">
                 <label className="text-xs font-medium text-gray-600 mb-1 block">Source</label>
                 <Select value={filters.source} onValueChange={v => onChange({ ...filters, source: v })}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>{SOURCE_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
+                  <SelectContent className="max-h-48 overflow-y-auto">{SOURCE_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
             </div>

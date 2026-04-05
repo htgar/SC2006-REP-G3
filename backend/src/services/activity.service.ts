@@ -36,7 +36,10 @@ export class ActivityService {
       where.category = criteria.category as ActivityCategory;
     }
     if (criteria.planningArea) {
-      where.planningArea = criteria.planningArea;
+      where.OR = [
+        { planningArea: criteria.planningArea },
+        { planningArea: null, organiser: { planningArea: criteria.planningArea } },
+      ];
     }
     if (criteria.hasInterestedNeighbours) {
       where.interests = { some: { isActive: true } };
@@ -152,6 +155,11 @@ export class ActivityService {
       this.validateExternalUrl(data.externalLink);
     }
 
+    const organiser = await this.prisma.user.findUnique({
+      where: { id: organiserId },
+      select: { planningArea: true },
+    });
+
     const activity = await this.prisma.activity.create({
       data: {
         title: data.title,
@@ -160,6 +168,7 @@ export class ActivityService {
         address: data.address,
         latitude: data.latitude,
         longitude: data.longitude,
+        planningArea: organiser?.planningArea || null,
         startTime: data.startTime,
         endTime: data.endTime,
         externalLink: data.externalLink,

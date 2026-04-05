@@ -37,14 +37,17 @@ interface Props {
   pickedLatLng?: { lat: number; lng: number } | null;
   showCycling?: boolean;
   showSportsSG?: boolean;
+  userLocation?: { lat: number; lng: number } | null;
 }
 
 export const ActivityMap: React.FC<Props> = ({
   activities, selectedActivity, onSelectActivity, onViewDetails, onClusterClick, onOnlineClick,
   onMapClick, pickMode = false, pickedLatLng, showCycling = false, showSportsSG = false,
+  userLocation,
 }) => {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<L.Map | null>(null);
+  const userLocationMarker = useRef<L.Marker | null>(null);
   const markers = useRef<L.Marker[]>([]);
   const pickMarker = useRef<L.Marker | null>(null);
   const cyclingLayer = useRef<L.GeoJSON | null>(null);
@@ -135,6 +138,42 @@ export const ActivityMap: React.FC<Props> = ({
       })
       .catch(err => console.error('[Map] Failed to load SportsSG facilities:', err));
   }, [showSportsSG]);
+
+  // User location beacon
+  useEffect(() => {
+    if (!mapInstance.current) return;
+    if (!userLocation) {
+      if (userLocationMarker.current) { userLocationMarker.current.remove(); userLocationMarker.current = null; }
+      return;
+    }
+    if (!document.getElementById('gj-user-location-style')) {
+      const style = document.createElement('style');
+      style.id = 'gj-user-location-style';
+      style.textContent = `
+        @keyframes gj-pulse { 0%,100%{transform:scale(1);opacity:0.4} 50%{transform:scale(1.8);opacity:0} }
+        .gj-user-beacon-pulse { animation: gj-pulse 2s ease-out infinite; }
+      `;
+      document.head.appendChild(style);
+    }
+    const icon = L.divIcon({
+      html: `
+        <div style="position:relative;width:22px;height:22px;display:flex;align-items:center;justify-content:center">
+          <div class="gj-user-beacon-pulse" style="position:absolute;width:22px;height:22px;border-radius:50%;background:#4285f4;"></div>
+          <div style="width:14px;height:14px;border-radius:50%;background:#4285f4;border:2.5px solid white;
+            box-shadow:0 2px 8px rgba(66,133,244,0.6);position:relative;z-index:1;"></div>
+        </div>`,
+      className: '',
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    });
+    if (userLocationMarker.current) {
+      userLocationMarker.current.setLatLng([userLocation.lat, userLocation.lng]);
+      userLocationMarker.current.setIcon(icon);
+    } else {
+      userLocationMarker.current = L.marker([userLocation.lat, userLocation.lng], { icon, zIndexOffset: 1000 })
+        .addTo(mapInstance.current);
+    }
+  }, [userLocation]);
 
   // Pick-mode marker
   useEffect(() => {

@@ -32,8 +32,42 @@ export default function ExplorePage() {
   const [showCycling, setShowCycling] = useState(false);
   const [showSportsSG, setShowSportsSG] = useState(false);
   const [clusterFilter, setClusterFilter] = useState<Activity[] | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const search = searchParams.get('search') || '';
+
+  // Restore location beacon on refresh if permission already granted
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.permissions.query({ name: 'geolocation' }).then(result => {
+      if (result.state === 'granted') {
+        navigator.geolocation.getCurrentPosition(
+          pos => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => {}
+        );
+      }
+    }).catch(() => {});
+  }, []);
+
+  const handleFiltersChange = (newFilters: FilterState) => {
+    if (newFilters.radiusKm !== 'All' && !userLocation) {
+      setLocationError(null);
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          setLocationError(null);
+        },
+        () => {
+          setLocationError('Location access denied. Distance filter requires your location.');
+          setFilters({ ...newFilters, radiusKm: 'All' });
+          return;
+        }
+      );
+    }
+    if (newFilters.radiusKm === 'All') setLocationError(null);
+    setFilters(newFilters);
+  };
 
   const fetchActivities = useCallback(async () => {
     setLoading(true);
@@ -41,7 +75,11 @@ export default function ExplorePage() {
       const params: any = { sortBy: filters.sortBy };
       if (filters.category !== 'All') params.category = filters.category.toUpperCase();
       if (filters.planningArea !== 'All') params.planningArea = filters.planningArea;
-      if (filters.radiusKm !== 'All') params.radiusKm = parseFloat(filters.radiusKm);
+      if (filters.radiusKm !== 'All' && userLocation) {
+        params.radiusKm = parseFloat(filters.radiusKm);
+        params.latitude = userLocation.lat;
+        params.longitude = userLocation.lng;
+      }
       if (filters.hasInterestedNeighbours) params.hasInterestedNeighbours = true;
       if (filters.source !== 'All') params.source = filters.source;
       const res = await activityService.browse(params);
@@ -50,7 +88,7 @@ export default function ExplorePage() {
       setActivities(list);
       setTotal(res.total);
     } finally { setLoading(false); }
-  }, [filters, search]);
+  }, [filters, search, userLocation]);
 
   useEffect(() => { fetchActivities(); }, [fetchActivities]);
 
@@ -94,8 +132,11 @@ export default function ExplorePage() {
               </button>
             ))}
           </div>
-          <FilterPanel filters={filters} onChange={setFilters} show={showFilters}
+          <FilterPanel filters={filters} onChange={handleFiltersChange} show={showFilters}
             onToggle={() => setShowFilters(s => !s)} resultCount={activities.length} />
+          {locationError && (
+            <p className="text-xs text-red-500 -mt-1">{locationError}</p>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -138,7 +179,7 @@ export default function ExplorePage() {
             <ActivityMap activities={activities} selectedActivity={selectedActivity}
               onSelectActivity={handleMapSelect} onViewDetails={a => navigate(`/activities/${a.id}`)}
               onClusterClick={handleClusterClick} onOnlineClick={handleClusterClick}
-              showCycling={showCycling} showSportsSG={showSportsSG} />
+              showCycling={showCycling} showSportsSG={showSportsSG} userLocation={userLocation} />
             <div className="absolute top-3 right-3 z-[1000] flex flex-col gap-2">
               <button
                 onClick={() => setShowCycling(s => !s)}
