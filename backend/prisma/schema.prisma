@@ -151,6 +151,7 @@ model Activity {
   address        String
   latitude       Float
   longitude      Float
+  planningArea   String?          @map("planning_area")
   startTime      DateTime         @map("start_time")
   endTime        DateTime         @map("end_time")
   externalLink   String?          @map("external_link")

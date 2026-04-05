@@ -10,9 +10,9 @@ import { ActivityCategory, ActivityStatus, DataSourceType, SyncStatus } from '..
 import { config } from '../config';
 import { culturePassScraperService } from './culturepass.scraper';
 import { eventbriteScraperService } from './eventbrite.scraper';
-
 import { kallangScraperService } from './kallang.scraper';
 import { esplanadeScraperService } from './esplanade.scraper';
+import { assignPlanningArea } from '../utils/planningArea';
 
 // data.gov.sg API endpoints (public, no auth required)
 const DATA_SOURCES = [
@@ -22,20 +22,6 @@ const DATA_SOURCES = [
     baseUrl: 'https://data.gov.sg/api/action/datastore_search',
     resourceId: 'a3c2c547-e869-4fdf-9459-d56c30c10c11', // Sport facilities
     category: ActivityCategory.SPORTS,
-  },
-  {
-    name: 'National Monuments',
-    provider: 'National Heritage Board',
-    baseUrl: 'https://data.gov.sg/api/action/datastore_search',
-    resourceId: 'bb5b6186-51f0-489e-b5b6-77dfd8cf1c47',
-    category: ActivityCategory.CULTURE,
-  },
-  {
-    name: 'Parks',
-    provider: 'National Parks Board',
-    baseUrl: 'https://data.gov.sg/api/action/datastore_search',
-    resourceId: '5a45245e-a6e3-4b00-9c1b-5a1a0c3c1b1b',
-    category: ActivityCategory.OTHER,
   },
   {
     name: 'SG Culture Pass',
@@ -81,19 +67,24 @@ export class DataSyncService {
     console.log('[DataSync] Starting daily data sync...');
     const totals = { added: 0, updated: 0, flagged: 0, errors: [] as string[] };
 
+    const sourceNames = DATA_SOURCES.map(s => s.name).join(', ');
+    console.log(`[DataSync] Sources: ${sourceNames}`);
+
     for (const source of DATA_SOURCES) {
+      console.log(`[DataSync] ⏳ Syncing: ${source.name}...`);
       try {
         const result = await this.syncSource(source);
         totals.added += result.added;
         totals.updated += result.updated;
         totals.flagged += result.flagged;
+        console.log(`[DataSync] ✅ ${source.name} — added: ${result.added}, updated: ${result.updated}, flagged: ${result.flagged}`);
       } catch (err: any) {
-        console.error(`[DataSync] Error syncing ${source.name}:`, err.message);
+        console.error(`[DataSync] ❌ ${source.name} failed:`, err.message);
         totals.errors.push(`${source.name}: ${err.message}`);
       }
     }
 
-    console.log(`[DataSync] Sync complete. Added: ${totals.added}, Updated: ${totals.updated}, Flagged: ${totals.flagged}`);
+    console.log(`[DataSync] ✅ All done — added: ${totals.added}, updated: ${totals.updated}, flagged: ${totals.flagged}`);
     return totals;
   }
 
@@ -166,6 +157,7 @@ export class DataSyncService {
                 address: record.address,
                 latitude: record.latitude,
                 longitude: record.longitude,
+                planningArea: assignPlanningArea(record.latitude, record.longitude),
                 externalLink: record.externalLink,
                 status: ActivityStatus.PUBLISHED,
                 ...(record.startTime && { startTime: record.startTime }),
@@ -189,6 +181,7 @@ export class DataSyncService {
                 address: record.address,
                 latitude: record.latitude,
                 longitude: record.longitude,
+                planningArea: assignPlanningArea(record.latitude, record.longitude),
                 startTime: record.startTime || new Date(),
                 endTime: record.endTime || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
                 externalLink: record.externalLink,
@@ -488,8 +481,26 @@ export function scheduleDailySync(): void {
     }
   };
 
-  // Run once on startup, then every 24 hours
-  setTimeout(runSync, 5000); // delay 5s after startup
+  // On startup, only sync if all sources were last synced more than 23 hours ago
+  const runIfStale = async () => {
+    try {
+      const sources = await prisma.dataSource.findMany({
+        select: { name: true, lastSyncAt: true },
+      });
+      const staleThreshold = new Date(Date.now() - 23 * 60 * 60 * 1000);
+      const hasStale = sources.length === 0 || sources.some((s: { lastSyncAt: Date | null }) => !s.lastSyncAt || s.lastSyncAt < staleThreshold);
+      if (hasStale) {
+        console.log('[DataSync] Stale data detected, running startup sync...');
+        await runSync();
+      } else {
+        console.log('[DataSync] Data is fresh, skipping startup sync.');
+      }
+    } catch (err) {
+      console.error('[DataSync] Startup staleness check failed:', err);
+    }
+  };
+
+  setTimeout(runIfStale, 5000);
   setInterval(runSync, TWENTY_FOUR_HOURS);
   console.log('[DataSync] Daily sync scheduler initialised');
 }
