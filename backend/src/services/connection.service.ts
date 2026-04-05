@@ -254,6 +254,22 @@ export class ConnectionService {
       }
     });
 
+    // Fetch existing PRIVATE connection IDs so "Chat now" button can navigate correctly
+    const privateConnections = await this.prisma.connection.findMany({
+      where: {
+        activityId,
+        connectionType: ConnectionType.PRIVATE,
+        status: 'ACTIVE',
+        AND: [{ members: { some: { participantId, isActive: true } } }],
+      },
+      include: { members: { select: { participantId: true } } },
+    });
+    const connectionIdMap = new Map<number, number>();
+    for (const conn of privateConnections) {
+      const other = conn.members.find((m: any) => m.participantId !== participantId);
+      if (other) connectionIdMap.set(other.participantId, conn.id);
+    }
+
     return interests
       .map((i: any) => {
         const reqInfo = requestStatusMap.get(i.participantId);
@@ -272,6 +288,7 @@ export class ConnectionService {
           participantId: i.participantId,
           requestStatus: reqInfo?.status ?? null,
           requestId: reqInfo?.requestId ?? null,
+          connectionId: connectionIdMap.get(i.participantId) ?? null,
         };
       });
   }

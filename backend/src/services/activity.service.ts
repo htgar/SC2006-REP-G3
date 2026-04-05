@@ -100,6 +100,7 @@ export class ActivityService {
         images: true,
         organiser: { select: { id: true, name: true, planningArea: true, isVerified: true } },
         _count: { select: { interests: { where: { isActive: true } } } },
+        dataSource: { select: { name: true } },
         interests: {
           where: { isActive: true },
           include: {
