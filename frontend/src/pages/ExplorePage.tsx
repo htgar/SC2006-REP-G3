@@ -37,6 +37,13 @@ export default function ExplorePage() {
 
   const search = searchParams.get('search') || '';
 
+  // Load user's existing interests on mount so the panel shows correct state on revisit
+  useEffect(() => {
+    activityService.getMyInterests().then(interests => {
+      setInterestedIds(new Set(interests.map(a => a.id)));
+    }).catch(() => {});
+  }, []);
+
   // Restore location beacon on refresh if permission already granted
   useEffect(() => {
     if (!navigator.geolocation) return;
@@ -93,15 +100,25 @@ export default function ExplorePage() {
   useEffect(() => { fetchActivities(); }, [fetchActivities]);
 
   const handleToggleInterest = async (activity: Activity) => {
+    const wasInterested = interestedIds.has(activity.id) || !!activity.isInterested;
+    const delta = wasInterested ? -1 : 1;
+    const updateCount = (a: Activity) =>
+      a.id === activity.id ? { ...a, currentParticipants: Math.max(0, a.currentParticipants + delta) } : a;
+    // Optimistic update
+    setInterestedIds(s => { const n = new Set(s); wasInterested ? n.delete(activity.id) : n.add(activity.id); return n; });
+    setActivities(list => list.map(updateCount));
+    setSelectedActivity(prev => prev?.id === activity.id ? updateCount(prev) : prev);
     try {
-      if (interestedIds.has(activity.id)) {
+      if (wasInterested) {
         await connectionService.withdrawInterest(activity.id);
-        setInterestedIds(s => { const n = new Set(s); n.delete(activity.id); return n; });
       } else {
         await connectionService.expressInterest(activity.id);
-        setInterestedIds(s => new Set([...s, activity.id]));
       }
     } catch (err: any) {
+      // Revert on failure
+      setInterestedIds(s => { const n = new Set(s); wasInterested ? n.add(activity.id) : n.delete(activity.id); return n; });
+      setActivities(list => list.map(a => a.id === activity.id ? { ...a, currentParticipants: Math.max(0, a.currentParticipants - delta) } : a));
+      setSelectedActivity(prev => prev?.id === activity.id ? { ...prev, currentParticipants: Math.max(0, prev.currentParticipants - delta) } : prev);
       if (!err.response?.status) console.error(err);
     }
   };
