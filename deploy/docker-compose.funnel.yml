@@ -1,0 +1,9 @@
+version: "3.9"
+
+services:
+  backend:
+    env_file:
+      - ./env/backend.common.env
+      - ./env/backend.funnel.env
+    ports:
+      - "${FUNNEL_BACKEND_BIND_IP:-0.0.0.0}:${FUNNEL_BACKEND_PORT:-3001}:3001"

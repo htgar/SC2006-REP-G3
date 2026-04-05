@@ -2,7 +2,7 @@
  * SocketContext — manages the Socket.io connection
  * Provides real-time badge updates and message events
  */
-import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 
@@ -28,7 +28,7 @@ const SocketContext = createContext<SocketContextType | undefined>(undefined);
 const SOCKET_URL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:3001';
 
 export function SocketProvider({ children }: { children: ReactNode }) {
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [badges, setBadges] = useState<BadgeCounts>({ messages: 0, requests: 0, notifications: 0 });
