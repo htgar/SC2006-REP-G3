@@ -191,7 +191,7 @@ export function mapBackendActivity(raw: any): Activity {
       (raw.sourceName === 'The Kallang Events' ? '/thekallang-logo.jpg' :
       raw.sourceName === 'Esplanade Events' ? '/esplanade-logo.png' :
       raw.sourceName === 'Eventbrite Singapore Events' ? '/eventbrite-logo.png' :
-      raw.sourceName === 'VisitSingapore Happenings' ? '/visitsg-logo.png' :
+
       raw.sourceName === 'SG Culture Pass' ? '/culturepass-logo.png' :
       getDefaultImage(raw.category)),
     images: raw.images?.map((i: any) => i.imageUrl) || [],

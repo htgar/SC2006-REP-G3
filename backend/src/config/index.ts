@@ -55,9 +55,6 @@ export const config = {
   culturePassMaxEvents: parseInt(process.env.CULTUREPASS_MAX_EVENTS || '300', 10),
   culturePassHeadless: (process.env.CULTUREPASS_HEADLESS || 'true').toLowerCase() === 'true',
 
-  // VisitSingapore scraping
-  visitSingaporeMaxEvents: parseInt(process.env.VISITSINGAPORE_MAX_EVENTS || '200', 10),
-
   // The Kallang scraping
   kallangMaxEvents: parseInt(process.env.KALLANG_MAX_EVENTS || '120', 10),
 
