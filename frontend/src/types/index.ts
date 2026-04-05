@@ -150,6 +150,21 @@ export function mapBackendUser(raw: any): User {
   };
 }
 
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace('/api', '');
+
+function prefixUpload(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+}
+
+export function getActivityFallback(activity: { sourceName?: string; category?: string }): string {
+  if (activity.sourceName === 'The Kallang Events') return '/thekallang-logo.jpg';
+  if (activity.sourceName === 'Esplanade Events') return '/esplanade-logo.png';
+  if (activity.sourceName === 'Eventbrite Singapore Events') return '/eventbrite-logo.png';
+  if (activity.sourceName === 'SG Culture Pass') return '/culturepass-logo.png';
+  return getDefaultImage(activity.category || '');
+}
+
 export function mapBackendActivity(raw: any): Activity {
   const startDate = new Date(raw.startTime);
   const endDate = new Date(raw.endTime);
@@ -187,14 +202,13 @@ export function mapBackendActivity(raw: any): Activity {
       : 'https://ui-avatars.com/api/?name=GoJio&background=5661f6&color=fff&size=150',
     maxParticipants: raw.maxParticipants || 99,
     currentParticipants: raw.interestedCount ?? raw._count?.interests ?? 0,
-    imageUrl: raw.images?.[0]?.imageUrl ||
+    imageUrl: prefixUpload(raw.images?.[0]?.imageUrl) ||
       (raw.sourceName === 'The Kallang Events' ? '/thekallang-logo.jpg' :
       raw.sourceName === 'Esplanade Events' ? '/esplanade-logo.png' :
       raw.sourceName === 'Eventbrite Singapore Events' ? '/eventbrite-logo.png' :
-
       raw.sourceName === 'SG Culture Pass' ? '/culturepass-logo.png' :
       getDefaultImage(raw.category)),
-    images: raw.images?.map((i: any) => i.imageUrl) || [],
+    images: raw.images?.map((i: any) => prefixUpload(i.imageUrl) || '') || [],
     tags: [categoryMap[raw.category] || raw.category],
     interestedUsers: [],    // populated client-side via isInterested flag
     isInterested: raw.isInterested,

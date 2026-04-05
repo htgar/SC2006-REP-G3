@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { MapIcon, List, Bike } from 'lucide-react';
 import { activityService, connectionService } from '../services';
-import { Activity } from '../types';
+import { Activity, getActivityFallback } from '../types';
 import { ActivityCard } from '../components/activities/ActivityCard';
 import { ActivityMap } from '../components/activities/ActivityMap';
 import { FilterPanel, FilterState } from '../components/activities/FilterPanel';
@@ -173,7 +173,7 @@ export default function ExplorePage() {
             >
               <div className="h-36 overflow-hidden relative bg-gray-100">
                 <img src={activity.imageUrl} alt={activity.title} className="w-full h-full object-cover"
-                  onError={e => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'; }} />
+                  onError={e => { (e.target as HTMLImageElement).src = getActivityFallback(activity); }} />
                 <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-medium bg-white/90 text-gray-700`}>
                   {activity.category}
                 </span>

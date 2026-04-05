@@ -58,4 +58,11 @@ router.post('/:id/images',
   (req, res, next) => activityController.addImages(req, res, next)
 );
 
+router.delete('/:id/images/:imageId',
+  authMiddleware,
+  requireUserRole,
+  requireActivityOwnership,
+  (req, res, next) => activityController.deleteImage(req, res, next)
+);
+
 export default router;

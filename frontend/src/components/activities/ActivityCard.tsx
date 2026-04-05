@@ -1,6 +1,6 @@
 import React from 'react';
 import { Calendar, Clock, MapPin, Users } from 'lucide-react';
-import { Activity } from '../../types';
+import { Activity, getActivityFallback } from '../../types';
 import { motion } from 'motion/react';
 
 interface Props {
@@ -46,7 +46,7 @@ export const ActivityCard: React.FC<Props> = ({
         <div className="relative h-44 overflow-hidden bg-gray-100">
           <img src={activity.imageUrl} alt={activity.title}
             className="w-full h-full object-cover"
-            onError={e => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'; }}
+            onError={e => { (e.target as HTMLImageElement).src = getActivityFallback(activity); }}
           />
           <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-medium ${getCategoryColor(activity.category)}`}>
             {activity.category}

@@ -208,9 +208,10 @@ export class ActivityService {
       endTime: Date;
       externalLink: string;
       status: string;
-    }>
+    }>,
+    isAdmin = false
   ): Promise<any> {
-    await this.assertOwnership(activityId, organiserId);
+    if (!isAdmin) await this.assertOwnership(activityId, organiserId);
 
     if (data.externalLink) this.validateExternalUrl(data.externalLink);
 
@@ -229,8 +230,8 @@ export class ActivityService {
   /**
    * UC16: Delete activity
    */
-  async delete(activityId: number, organiserId: number): Promise<void> {
-    await this.assertOwnership(activityId, organiserId);
+  async delete(activityId: number, organiserId: number, isAdmin = false): Promise<void> {
+    if (!isAdmin) await this.assertOwnership(activityId, organiserId);
     await this.prisma.activity.delete({ where: { id: activityId } });
   }
 
