@@ -137,7 +137,7 @@ export default function ExplorePage() {
           <>
             <ActivityMap activities={activities} selectedActivity={selectedActivity}
               onSelectActivity={handleMapSelect} onViewDetails={a => navigate(`/activities/${a.id}`)}
-              onClusterClick={handleClusterClick}
+              onClusterClick={handleClusterClick} onOnlineClick={handleClusterClick}
               showCycling={showCycling} showSportsSG={showSportsSG} />
             <div className="absolute top-3 right-3 z-[1000] flex flex-col gap-2">
               <button

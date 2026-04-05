@@ -31,6 +31,7 @@ interface Props {
   onSelectActivity: (a: Activity) => void;
   onViewDetails?: (a: Activity) => void;
   onClusterClick?: (activities: Activity[]) => void;
+  onOnlineClick?: (activities: Activity[]) => void;
   onMapClick?: (lat: number, lng: number) => void;
   pickMode?: boolean;
   pickedLatLng?: { lat: number; lng: number } | null;
@@ -39,7 +40,7 @@ interface Props {
 }
 
 export const ActivityMap: React.FC<Props> = ({
-  activities, selectedActivity, onSelectActivity, onViewDetails, onClusterClick,
+  activities, selectedActivity, onSelectActivity, onViewDetails, onClusterClick, onOnlineClick,
   onMapClick, pickMode = false, pickedLatLng, showCycling = false, showSportsSG = false,
 }) => {
   const mapRef = useRef<HTMLDivElement>(null);
@@ -50,6 +51,7 @@ export const ActivityMap: React.FC<Props> = ({
   const sportsSGLayer = useRef<L.LayerGroup | null>(null);
   const weatherSticker = useRef<L.Control | null>(null);
   const weatherCache = useRef<{ weather: any; uv: any; psi: any } | null>(null);
+  const onlineControl = useRef<L.Control | null>(null);
 
   // Initialise map
   useEffect(() => {
@@ -150,10 +152,13 @@ export const ActivityMap: React.FC<Props> = ({
     markers.current.forEach(m => m.remove());
     markers.current = [];
 
+    // Split out online events — they don't get map pins
+    const mapActivities = activities.filter(a => a.location !== 'Online');
+
     // Group activities by exact coordinate
     const coordKey = (lat: number, lng: number) => `${lat.toFixed(6)},${lng.toFixed(6)}`;
     const groups = new Map<string, number[]>();
-    activities.forEach((activity, idx) => {
+    mapActivities.forEach((activity, idx) => {
       const key = coordKey(activity.coordinates.lat, activity.coordinates.lng);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(idx);
@@ -164,13 +169,13 @@ export const ActivityMap: React.FC<Props> = ({
     const clusterKeys = new Set<string>(); // coord keys that will be rendered as clusters
 
     groups.forEach((indices, key) => {
-      const { lat: baseLat, lng: baseLng } = activities[indices[0]].coordinates;
+      const { lat: baseLat, lng: baseLng } = mapActivities[indices[0]].coordinates;
       const N = indices.length;
       if (N > CLUSTER_THRESHOLD) {
         clusterKeys.add(key);
       } else {
         indices.forEach((actIdx, i) => {
-          const id = activities[actIdx].id;
+          const id = mapActivities[actIdx].id;
           if (N === 1) {
             renderPos.set(id, { lat: baseLat, lng: baseLng });
           } else {
@@ -191,7 +196,7 @@ export const ActivityMap: React.FC<Props> = ({
     };
 
     // Render individual / jittered markers
-    activities.forEach(activity => {
+    mapActivities.forEach(activity => {
       const key = coordKey(activity.coordinates.lat, activity.coordinates.lng);
       if (clusterKeys.has(key)) return; // skip — rendered as cluster below
 
@@ -256,12 +261,12 @@ export const ActivityMap: React.FC<Props> = ({
 
     // Render cluster pins (one per unique coordinate with >CLUSTER_THRESHOLD events)
     const renderedClusters = new Set<string>();
-    activities.forEach(activity => {
+    mapActivities.forEach(activity => {
       const key = coordKey(activity.coordinates.lat, activity.coordinates.lng);
       if (!clusterKeys.has(key) || renderedClusters.has(key)) return;
       renderedClusters.add(key);
 
-      const clusterActivities = (groups.get(key) || []).map(i => activities[i]);
+      const clusterActivities = (groups.get(key) || []).map(i => mapActivities[i]);
       const N = clusterActivities.length;
       const { lat, lng } = activity.coordinates;
 
@@ -328,6 +333,53 @@ export const ActivityMap: React.FC<Props> = ({
       mapInstance.current?.closePopup();
     };
   }, [activities, selectedActivity]);
+
+  // Online events widget
+  useEffect(() => {
+    if (!mapInstance.current || pickMode || !onOnlineClick) return;
+
+    const onlineActivities = activities.filter(a => a.location === 'Online');
+    const bySource = new Map<string, Activity[]>();
+    for (const a of onlineActivities) {
+      const src = a.sourceName || 'Other';
+      if (!bySource.has(src)) bySource.set(src, []);
+      bySource.get(src)!.push(a);
+    }
+
+    if (onlineControl.current) { onlineControl.current.remove(); onlineControl.current = null; }
+    if (bySource.size === 0) return;
+
+    const control = (L as any).control({ position: 'bottomright' });
+    control.onAdd = () => {
+      const div = L.DomUtil.create('div', 'leaflet-control');
+      const buttons = Array.from(bySource.entries()).map(([src, acts]) =>
+        `<button onclick="window.__gjOnlineSource('${src.replace(/'/g, "\\'")}')"
+          style="width:100%;text-align:left;background:#f0f1ff;color:#3730a3;border:none;
+            padding:6px 8px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;
+            display:flex;justify-content:space-between;align-items:center;margin:0">
+          <span>${src}</span>
+          <span style="background:#5661f6;color:white;border-radius:999px;padding:1px 7px;font-size:10px;margin-left:6px">${acts.length}</span>
+        </button>`
+      ).join('');
+      div.innerHTML = `
+        <div style="width:220px;background:white;border:1px solid #e5e7eb;border-radius:14px;
+          padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,0.12)">
+          <p style="margin:0 0 8px;font-size:11px;color:#6b7280;font-weight:700;letter-spacing:0.04em">🖥️ ONLINE EVENTS</p>
+          <div style="display:flex;flex-direction:column;gap:4px">${buttons}</div>
+        </div>`;
+      L.DomEvent.disableClickPropagation(div);
+      return div;
+    };
+    control.addTo(mapInstance.current!);
+    onlineControl.current = control;
+
+    (window as any).__gjOnlineSource = (src: string) => {
+      const acts = bySource.get(src) || [];
+      onOnlineClick(acts);
+    };
+
+    return () => { if (onlineControl.current) { onlineControl.current.remove(); onlineControl.current = null; } };
+  }, [activities, pickMode]);
 
   useEffect(() => {
     if (!mapInstance.current || pickMode) return;
