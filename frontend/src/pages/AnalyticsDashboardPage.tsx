@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Eye, Users, MessageSquare, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Eye, Users, MessageSquare } from 'lucide-react';
 import { analyticsService, activityService } from '../services';
 import { Activity } from '../types';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';

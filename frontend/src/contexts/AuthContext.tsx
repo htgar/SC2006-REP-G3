@@ -2,7 +2,7 @@
  * AuthContext — manages current user, login/logout/register
  * Wired to the real backend via authService
  */
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { authService } from '../services';
 import { User, LoginRequest, RegisterRequest, LoginChallengeResponse, VerifyOtpRequest } from '../types';
 
