@@ -1,6 +1,7 @@
 /**
  * ActivityMap — Leaflet map with colour-coded category pins
- * FR 2.1.x: Singapore map, colour-coded pins, zoom clustering
+ * Groups with 2+ events at the same coordinate show a cluster pin.
+ * Clicking a cluster pin shows a confirmation popup before viewing.
  */
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
@@ -21,13 +22,15 @@ const CATEGORY_COLORS: Record<string, string> = {
   Wellness: '#14b8a6', Education: '#eab308', Other: '#6b7280',
 };
 
-const JITTER_RADIUS_DEG = 0.00025; // ~27m — sub-pixel at zoom ≤13, visibly spread at zoom ≥14
+const JITTER_RADIUS_DEG = 0.00025;
+const CLUSTER_THRESHOLD = 5; // groups larger than this get a cluster pin instead of jitter
 
 interface Props {
   activities: Activity[];
   selectedActivity: Activity | null;
   onSelectActivity: (a: Activity) => void;
   onViewDetails?: (a: Activity) => void;
+  onClusterClick?: (activities: Activity[]) => void;
   onMapClick?: (lat: number, lng: number) => void;
   pickMode?: boolean;
   pickedLatLng?: { lat: number; lng: number } | null;
@@ -36,7 +39,7 @@ interface Props {
 }
 
 export const ActivityMap: React.FC<Props> = ({
-  activities, selectedActivity, onSelectActivity, onViewDetails,
+  activities, selectedActivity, onSelectActivity, onViewDetails, onClusterClick,
   onMapClick, pickMode = false, pickedLatLng, showCycling = false, showSportsSG = false,
 }) => {
   const mapRef = useRef<HTMLDivElement>(null);
@@ -66,26 +69,16 @@ export const ActivityMap: React.FC<Props> = ({
   // Cycling routes overlay
   useEffect(() => {
     if (!mapInstance.current) return;
-
     if (!showCycling) {
-      if (cyclingLayer.current) {
-        cyclingLayer.current.remove();
-        cyclingLayer.current = null;
-      }
+      if (cyclingLayer.current) { cyclingLayer.current.remove(); cyclingLayer.current = null; }
       return;
     }
-
     apiClient.get('/map-layers/cycling')
       .then(res => {
         if (!mapInstance.current) return;
         if (cyclingLayer.current) cyclingLayer.current.remove();
         cyclingLayer.current = L.geoJSON(res.data, {
-          style: {
-            color: '#16a34a',
-            weight: 2.5,
-            opacity: 0.75,
-            dashArray: '6, 4',
-          },
+          style: { color: '#16a34a', weight: 2.5, opacity: 0.75, dashArray: '6, 4' },
         }).addTo(mapInstance.current);
       })
       .catch(err => console.error('[Map] Failed to load cycling routes:', err));
@@ -94,20 +87,14 @@ export const ActivityMap: React.FC<Props> = ({
   // SportsSG facilities overlay
   useEffect(() => {
     if (!mapInstance.current) return;
-
     if (!showSportsSG) {
-      if (sportsSGLayer.current) {
-        sportsSGLayer.current.remove();
-        sportsSGLayer.current = null;
-      }
+      if (sportsSGLayer.current) { sportsSGLayer.current.remove(); sportsSGLayer.current = null; }
       return;
     }
-
     apiClient.get('/map-layers/sportssg')
       .then(res => {
         if (!mapInstance.current) return;
         if (sportsSGLayer.current) sportsSGLayer.current.remove();
-
         const group = L.layerGroup();
         const iconSize = 28;
         const customIcon = L.icon({
@@ -116,21 +103,16 @@ export const ActivityMap: React.FC<Props> = ({
           iconAnchor: [iconSize / 2, iconSize],
           popupAnchor: [0, -iconSize],
         });
-
-        const geojson = res.data;
-        (geojson.features || []).forEach((feature: any) => {
+        (res.data.features || []).forEach((feature: any) => {
           const coords = feature.geometry?.coordinates;
           const props = feature.properties || {};
           if (!coords || coords.length < 2) return;
-
           const name = props.VENUE || 'SportsSG Facility';
           const block = props.ADDRESSBLOCKHOUSENUMBER || '';
           const street = props.ADDRESSSTREETNAME || '';
           const postal = props.POSTAL_CODE || '';
-          const address = [block, street].filter(Boolean).join(' ')
-            + (postal ? `, Singapore ${postal}` : '');
+          const address = [block, street].filter(Boolean).join(' ') + (postal ? `, Singapore ${postal}` : '');
           const detailsUrl = props.DETAILS || '';
-
           L.marker([coords[1], coords[0]], { icon: customIcon })
             .bindPopup(
               `<div style="min-width:200px">
@@ -146,7 +128,6 @@ export const ActivityMap: React.FC<Props> = ({
             )
             .addTo(group);
         });
-
         group.addTo(mapInstance.current);
         sportsSGLayer.current = group;
       })
@@ -169,7 +150,7 @@ export const ActivityMap: React.FC<Props> = ({
     markers.current.forEach(m => m.remove());
     markers.current = [];
 
-    // Group activities by identical coordinates, compute jittered render positions
+    // Group activities by exact coordinate
     const coordKey = (lat: number, lng: number) => `${lat.toFixed(6)},${lng.toFixed(6)}`;
     const groups = new Map<string, number[]>();
     activities.forEach((activity, idx) => {
@@ -177,25 +158,43 @@ export const ActivityMap: React.FC<Props> = ({
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(idx);
     });
+
+    // Compute render positions: jitter small groups, cluster large ones
     const renderPos = new Map<string, { lat: number; lng: number }>();
-    groups.forEach((indices) => {
+    const clusterKeys = new Set<string>(); // coord keys that will be rendered as clusters
+
+    groups.forEach((indices, key) => {
       const { lat: baseLat, lng: baseLng } = activities[indices[0]].coordinates;
       const N = indices.length;
-      indices.forEach((actIdx, i) => {
-        const id = activities[actIdx].id;
-        if (N === 1) {
-          renderPos.set(id, { lat: baseLat, lng: baseLng });
-        } else {
-          const angle = Math.PI / 2 + (2 * Math.PI / N) * i;
-          renderPos.set(id, {
-            lat: baseLat + JITTER_RADIUS_DEG * Math.sin(angle),
-            lng: baseLng + JITTER_RADIUS_DEG * Math.cos(angle),
-          });
-        }
-      });
+      if (N > CLUSTER_THRESHOLD) {
+        clusterKeys.add(key);
+      } else {
+        indices.forEach((actIdx, i) => {
+          const id = activities[actIdx].id;
+          if (N === 1) {
+            renderPos.set(id, { lat: baseLat, lng: baseLng });
+          } else {
+            const angle = Math.PI / 2 + (2 * Math.PI / N) * i;
+            renderPos.set(id, {
+              lat: baseLat + JITTER_RADIUS_DEG * Math.sin(angle),
+              lng: baseLng + JITTER_RADIUS_DEG * Math.cos(angle),
+            });
+          }
+        });
+      }
     });
 
+    const p2 = (t: string) => {
+      if (!t) return '';
+      const [h, m] = t.split(':'); const hr = parseInt(h);
+      return `${hr > 12 ? hr - 12 : hr || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`;
+    };
+
+    // Render individual / jittered markers
     activities.forEach(activity => {
+      const key = coordKey(activity.coordinates.lat, activity.coordinates.lng);
+      if (clusterKeys.has(key)) return; // skip — rendered as cluster below
+
       const isSelected = selectedActivity?.id === activity.id;
       const color = CATEGORY_COLORS[activity.category] || '#6b7280';
       const sz = isSelected ? 44 : 36;
@@ -220,12 +219,6 @@ export const ActivityMap: React.FC<Props> = ({
         popupAnchor: [0, -sz],
       });
 
-      const p2 = (t: string) => {
-        if (!t) return '';
-        const [h, m] = t.split(':'); const hr = parseInt(h);
-        return `${hr > 12 ? hr - 12 : hr || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`;
-      };
-
       const popup = `
         <div style="border-radius:12px;overflow:hidden;width:260px">
           <img src="${activity.imageUrl}" alt="" style="width:100%;height:110px;object-fit:cover"
@@ -235,7 +228,7 @@ export const ActivityMap: React.FC<Props> = ({
             <p style="font-size:11px;color:#6b7280;margin:0 0 6px">📍 ${activity.location}</p>
             <p style="font-size:11px;color:#374151;margin:0 0 8px">
               📅 ${new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}
-              &nbsp;•&nbsp;${p2(activity.startTime)} – ${p2(activity.endTime)}<br/>
+              &nbsp;•&nbsp;${activity.startTime ? `${p2(activity.startTime)} – ${p2(activity.endTime)}` : 'See website'}<br/>
               👥 ${activity.currentParticipants}/${activity.maxParticipants} going
             </p>
             <button onclick="window.__gjViewDetail('${activity.id}')"
@@ -261,9 +254,78 @@ export const ActivityMap: React.FC<Props> = ({
       markers.current.push(marker);
     });
 
+    // Render cluster pins (one per unique coordinate with >CLUSTER_THRESHOLD events)
+    const renderedClusters = new Set<string>();
+    activities.forEach(activity => {
+      const key = coordKey(activity.coordinates.lat, activity.coordinates.lng);
+      if (!clusterKeys.has(key) || renderedClusters.has(key)) return;
+      renderedClusters.add(key);
+
+      const clusterActivities = (groups.get(key) || []).map(i => activities[i]);
+      const N = clusterActivities.length;
+      const { lat, lng } = activity.coordinates;
+
+      const clusterIcon = L.divIcon({
+        html: `
+          <div style="position:relative;width:52px;height:52px;display:flex;align-items:center;justify-content:center">
+            <div style="position:absolute;inset:0;border-radius:50%;background:#5661f6;opacity:0.15;"></div>
+            <div style="background:#5661f6;color:white;border-radius:50%;width:40px;height:40px;
+              display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;
+              border:2.5px solid white;box-shadow:0 2px 10px rgba(86,97,246,0.5)">
+              ${N}
+            </div>
+          </div>`,
+        className: '',
+        iconSize: [52, 52],
+        iconAnchor: [26, 26],
+        popupAnchor: [0, -30],
+      });
+
+      const clusterPopup = `
+        <div style="width:240px;padding:4px 2px;font-family:system-ui,sans-serif">
+          <p style="font-weight:700;font-size:14px;margin:0 0 6px;color:#111">
+            ${N} events at this location
+          </p>
+          <p style="font-size:12px;color:#6b7280;margin:0 0 14px;line-height:1.5">
+            There are too many events here to display individually. Would you like to view them all in a list?
+          </p>
+          <div style="display:flex;gap:8px">
+            <button onclick="window.__gjClusterView('${key}')"
+              style="flex:1;background:#5661f6;color:white;border:none;padding:8px;
+                border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">
+              View Events
+            </button>
+            <button onclick="window.__gjClusterClose()"
+              style="flex:1;background:#f3f4f6;color:#374151;border:none;padding:8px;
+                border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">
+              Close
+            </button>
+          </div>
+        </div>`;
+
+      const marker = L.marker([lat, lng], { icon: clusterIcon })
+        .addTo(mapInstance.current!)
+        .bindPopup(clusterPopup, { maxWidth: 260, closeButton: false, autoPan: true })
+        .on('click', function(this: L.Marker) { this.openPopup(); });
+
+      markers.current.push(marker);
+    });
+
     (window as any).__gjViewDetail = (id: string) => {
       const a = activities.find(x => x.id === id);
       if (a) { onViewDetails ? onViewDetails(a) : onSelectActivity(a); }
+    };
+
+    (window as any).__gjClusterView = (key: string) => {
+      const indices = groups.get(key) || [];
+      const clusterActivities = indices.map(i => activities[i]);
+      if (onClusterClick) onClusterClick(clusterActivities);
+      // Close any open popup
+      mapInstance.current?.closePopup();
+    };
+
+    (window as any).__gjClusterClose = () => {
+      mapInstance.current?.closePopup();
     };
   }, [activities, selectedActivity]);
 
@@ -278,18 +340,9 @@ export const ActivityMap: React.FC<Props> = ({
             apiClient.get('/map-layers/uv'),
             apiClient.get('/map-layers/psi'),
           ]);
-          weatherCache.current = {
-            weather: weatherRes.data,
-            uv: uvRes.data,
-            psi: psiRes.data,
-          };
+          weatherCache.current = { weather: weatherRes.data, uv: uvRes.data, psi: psiRes.data };
         }
-
-        if (weatherSticker.current) {
-          weatherSticker.current.remove();
-          weatherSticker.current = null;
-        }
-
+        if (weatherSticker.current) { weatherSticker.current.remove(); weatherSticker.current = null; }
         const sticker = (L as any).control({ position: 'bottomleft' });
         sticker.onAdd = () => {
           const div = L.DomUtil.create('div', 'leaflet-control');
@@ -305,7 +358,7 @@ export const ActivityMap: React.FC<Props> = ({
                   <p style="margin:0;font-size:11px;color:#1d4ed8;font-weight:700;letter-spacing:0.04em">WEATHER BUDDY</p>
                   <p style="margin:2px 0 0;font-size:12px;color:#1f2937;font-weight:600">${forecast}</p>
                 </div>
-                <span style="font-size:24px;animation:bob 2s ease-in-out infinite">${forecast.includes('Rain') ? '🌧️' : forecast.includes('Cloud') ? '⛅' : '🌤️'}</span>
+                <span style="font-size:24px">${forecast.includes('Rain') ? '🌧️' : forecast.includes('Cloud') ? '⛅' : '🌤️'}</span>
               </div>
               <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
                 <span style="font-size:11px;background:#ffffffb3;color:#1f2937;border-radius:999px;padding:3px 8px">🌡️ ${tempLow ?? '-'}-${tempHigh ?? '-'}°C</span>
@@ -318,18 +371,11 @@ export const ActivityMap: React.FC<Props> = ({
         };
         sticker.addTo(mapInstance.current!);
         weatherSticker.current = sticker;
-      } catch {
-      }
+      } catch {}
     };
 
     ensureWeatherSticker();
-
-    return () => {
-      if (weatherSticker.current) {
-        weatherSticker.current.remove();
-        weatherSticker.current = null;
-      }
-    };
+    return () => { if (weatherSticker.current) { weatherSticker.current.remove(); weatherSticker.current = null; } };
   }, [pickMode]);
 
   return (
