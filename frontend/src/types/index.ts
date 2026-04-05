@@ -44,6 +44,7 @@ export interface Activity {
   externalLink?: string;
   status?: string;
   dataSourceType?: string;
+  sourceName?: string;
 }
 
 export interface Connection {
@@ -128,6 +129,7 @@ export interface ActivityFilterParams {
   longitude?: number;
   hasInterestedNeighbours?: boolean;
   sortBy?: 'popular' | 'upcoming' | 'recent';
+  source?: string;
 }
 
 // ─── Mapping helpers ─────────────────────────────────────────────────────────
@@ -152,9 +154,13 @@ export function mapBackendActivity(raw: any): Activity {
   const startDate = new Date(raw.startTime);
   const endDate = new Date(raw.endTime);
   const pad = (n: number) => String(n).padStart(2, '0');
-  const startTimeStr = `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`;
-  const endTimeStr = `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
   const dateStr = startDate.toISOString().split('T')[0];
+
+  // Time is unknown when a scraper only had the date (stored as UTC midnight)
+  const timeUnknown = raw.dataSourceType !== 'USER_GENERATED' &&
+    startDate.getUTCHours() === 0 && startDate.getUTCMinutes() === 0;
+  const startTimeStr = timeUnknown ? '' : `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`;
+  const endTimeStr = timeUnknown ? '' : `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
 
   const categoryMap: Record<string, string> = {
     SPORTS: 'Sports', ARTS: 'Arts', CULTURE: 'Culture', FOOD: 'Food',
@@ -181,7 +187,13 @@ export function mapBackendActivity(raw: any): Activity {
       : 'https://ui-avatars.com/api/?name=GoJio&background=5661f6&color=fff&size=150',
     maxParticipants: raw.maxParticipants || 99,
     currentParticipants: raw.interestedCount ?? raw._count?.interests ?? 0,
-    imageUrl: raw.images?.[0]?.imageUrl || getDefaultImage(raw.category),
+    imageUrl: raw.images?.[0]?.imageUrl ||
+      (raw.sourceName === 'The Kallang Events' ? '/thekallang-logo.jpg' :
+      raw.sourceName === 'Esplanade Events' ? '/esplanade-logo.png' :
+      raw.sourceName === 'Eventbrite Singapore Events' ? '/eventbrite-logo.png' :
+      raw.sourceName === 'VisitSingapore Happenings' ? '/visitsg-logo.png' :
+      raw.sourceName === 'SG Culture Pass' ? '/culturepass-logo.png' :
+      getDefaultImage(raw.category)),
     images: raw.images?.map((i: any) => i.imageUrl) || [],
     tags: [categoryMap[raw.category] || raw.category],
     interestedUsers: [],    // populated client-side via isInterested flag
@@ -189,6 +201,7 @@ export function mapBackendActivity(raw: any): Activity {
     externalLink: raw.externalLink,
     status: raw.status,
     dataSourceType: raw.dataSourceType,
+    sourceName: raw.sourceName,
   };
 }
 

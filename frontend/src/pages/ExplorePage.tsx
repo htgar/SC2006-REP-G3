@@ -11,7 +11,7 @@ import { ActivityDetailPanel } from './ActivityDetailPage';
 
 const defaultFilters: FilterState = {
   category: 'All', planningArea: 'All', radiusKm: 'All',
-  hasInterestedNeighbours: false, sortBy: 'recent',
+  hasInterestedNeighbours: false, sortBy: 'recent', source: 'All',
 };
 
 export default function ExplorePage() {
@@ -37,11 +37,12 @@ export default function ExplorePage() {
   const fetchActivities = useCallback(async () => {
     setLoading(true);
     try {
-      const params: any = { limit: 100, sortBy: filters.sortBy };
+      const params: any = { sortBy: filters.sortBy };
       if (filters.category !== 'All') params.category = filters.category.toUpperCase();
       if (filters.planningArea !== 'All') params.planningArea = filters.planningArea;
       if (filters.radiusKm !== 'All') params.radiusKm = parseFloat(filters.radiusKm);
       if (filters.hasInterestedNeighbours) params.hasInterestedNeighbours = true;
+      if (filters.source !== 'All') params.source = filters.source;
       const res = await activityService.browse(params);
       let list = res.activities;
       if (search) list = list.filter(a => a.title.toLowerCase().includes(search.toLowerCase()));

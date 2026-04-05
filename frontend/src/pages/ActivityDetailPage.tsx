@@ -45,7 +45,7 @@ export function ActivityDetailPanel({ activity, isInterested, onToggleInterest, 
           <h2 className="text-xl font-bold">{activity.title}</h2>
           <div className="space-y-2 text-sm text-gray-600">
             <div className="flex gap-2"><Calendar className="h-4 w-4 mt-0.5 flex-shrink-0 text-[#5661f6]" /><span>{fmtDate(activity.date)}</span></div>
-            <div className="flex gap-2"><Clock className="h-4 w-4 mt-0.5 flex-shrink-0 text-[#5661f6]" /><span>{fmtTime(activity.startTime)} – {fmtTime(activity.endTime)}</span></div>
+            <div className="flex gap-2"><Clock className="h-4 w-4 mt-0.5 flex-shrink-0 text-[#5661f6]" /><span>{activity.startTime ? `${fmtTime(activity.startTime)} – ${fmtTime(activity.endTime)}` : 'Visit official website for more details'}</span></div>
             <div className="flex gap-2"><MapPin className="h-4 w-4 mt-0.5 flex-shrink-0 text-[#5661f6]" /><span>{activity.location}</span></div>
             <div className="flex gap-2"><Users className="h-4 w-4 mt-0.5 flex-shrink-0 text-[#5661f6]" /><span>{activity.currentParticipants}/{activity.maxParticipants} going</span></div>
           </div>
@@ -221,7 +221,7 @@ export default function ActivityDetailPage() {
               <div className="space-y-3">
                 {[
                   { icon: Calendar, label: 'Date', value: fmtDate(activity.date) },
-                  { icon: Clock, label: 'Time', value: `${fmtTime(activity.startTime)} – ${fmtTime(activity.endTime)}` },
+                  { icon: Clock, label: 'Time', value: activity.startTime ? `${fmtTime(activity.startTime)} – ${fmtTime(activity.endTime)}` : 'Visit official website for more details' },
                   { icon: MapPin, label: 'Location', value: activity.location },
                   { icon: Users, label: 'Participants', value: `${activity.currentParticipants} / ${activity.maxParticipants} going${spotsLeft > 0 ? ` · ${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} left` : ' · Full'}` },
                 ].map(({ icon: Icon, label, value }) => (

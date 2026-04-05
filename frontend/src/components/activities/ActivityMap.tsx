@@ -21,6 +21,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   Wellness: '#14b8a6', Education: '#eab308', Other: '#6b7280',
 };
 
+const JITTER_RADIUS_DEG = 0.00025; // ~27m — sub-pixel at zoom ≤13, visibly spread at zoom ≥14
+
 interface Props {
   activities: Activity[];
   selectedActivity: Activity | null;
@@ -167,6 +169,32 @@ export const ActivityMap: React.FC<Props> = ({
     markers.current.forEach(m => m.remove());
     markers.current = [];
 
+    // Group activities by identical coordinates, compute jittered render positions
+    const coordKey = (lat: number, lng: number) => `${lat.toFixed(6)},${lng.toFixed(6)}`;
+    const groups = new Map<string, number[]>();
+    activities.forEach((activity, idx) => {
+      const key = coordKey(activity.coordinates.lat, activity.coordinates.lng);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(idx);
+    });
+    const renderPos = new Map<string, { lat: number; lng: number }>();
+    groups.forEach((indices) => {
+      const { lat: baseLat, lng: baseLng } = activities[indices[0]].coordinates;
+      const N = indices.length;
+      indices.forEach((actIdx, i) => {
+        const id = activities[actIdx].id;
+        if (N === 1) {
+          renderPos.set(id, { lat: baseLat, lng: baseLng });
+        } else {
+          const angle = Math.PI / 2 + (2 * Math.PI / N) * i;
+          renderPos.set(id, {
+            lat: baseLat + JITTER_RADIUS_DEG * Math.sin(angle),
+            lng: baseLng + JITTER_RADIUS_DEG * Math.cos(angle),
+          });
+        }
+      });
+    });
+
     activities.forEach(activity => {
       const isSelected = selectedActivity?.id === activity.id;
       const color = CATEGORY_COLORS[activity.category] || '#6b7280';
@@ -218,7 +246,8 @@ export const ActivityMap: React.FC<Props> = ({
           </div>
         </div>`;
 
-      const marker = L.marker([activity.coordinates.lat, activity.coordinates.lng], { icon })
+      const pos = renderPos.get(activity.id)!;
+      const marker = L.marker([pos.lat, pos.lng], { icon })
         .addTo(mapInstance.current!)
         .on('click', () => onSelectActivity(activity))
         .on('mouseover', function(this: L.Marker) { this.openPopup(); })
@@ -227,7 +256,7 @@ export const ActivityMap: React.FC<Props> = ({
 
       if (isSelected) {
         marker.openPopup();
-        mapInstance.current!.setView([activity.coordinates.lat, activity.coordinates.lng], 15, { animate: true });
+        mapInstance.current!.setView([pos.lat, pos.lng], 15, { animate: true });
       }
       markers.current.push(marker);
     });

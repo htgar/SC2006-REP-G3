@@ -9,6 +9,7 @@ export interface FilterState {
   radiusKm: string;
   hasInterestedNeighbours: boolean;
   sortBy: string;
+  source: string;
 }
 
 interface Props {
@@ -31,15 +32,24 @@ const RADII = [{ value: 'All', label: 'Any distance' }, { value: '1', label: '1 
   { value: '2', label: '2 km' }, { value: '5', label: '5 km' }];
 const SORT_OPTIONS = [{ value: 'recent', label: 'Most recent' }, { value: 'popular', label: 'Most popular' },
   { value: 'upcoming', label: 'Upcoming' }];
+const SOURCE_OPTIONS = [
+  { value: 'All', label: 'All sources' },
+  { value: 'user', label: 'User Created' },
+  { value: 'SG Culture Pass', label: 'SG Culture Pass' },
+  { value: 'Esplanade Events', label: 'Esplanade' },
+  { value: 'The Kallang Events', label: 'The Kallang' },
+  { value: 'Eventbrite Singapore Events', label: 'Eventbrite' },
+  { value: 'VisitSingapore Happenings', label: 'VisitSingapore' },
+];
 
 const defaultFilters: FilterState = {
   category: 'All', planningArea: 'All', radiusKm: 'All',
-  hasInterestedNeighbours: false, sortBy: 'recent',
+  hasInterestedNeighbours: false, sortBy: 'recent', source: 'All',
 };
 
 export const FilterPanel: React.FC<Props> = ({ filters, onChange, show, onToggle, resultCount }) => {
   const isFiltered = filters.category !== 'All' || filters.planningArea !== 'All' ||
-    filters.radiusKm !== 'All' || filters.hasInterestedNeighbours;
+    filters.radiusKm !== 'All' || filters.hasInterestedNeighbours || filters.source !== 'All';
 
   return (
     <div className="space-y-2">
@@ -92,6 +102,13 @@ export const FilterPanel: React.FC<Props> = ({ filters, onChange, show, onToggle
                 <Select value={filters.sortBy} onValueChange={v => onChange({ ...filters, sortBy: v })}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>{SORT_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="col-span-2">
+                <label className="text-xs font-medium text-gray-600 mb-1 block">Source</label>
+                <Select value={filters.source} onValueChange={v => onChange({ ...filters, source: v })}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>{SOURCE_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
             </div>
