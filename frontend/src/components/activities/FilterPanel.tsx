@@ -39,7 +39,6 @@ const SOURCE_OPTIONS = [
   { value: 'Esplanade Events', label: 'Esplanade' },
   { value: 'The Kallang Events', label: 'The Kallang' },
   { value: 'Eventbrite Singapore Events', label: 'Eventbrite' },
-  { value: 'VisitSingapore Happenings', label: 'VisitSingapore' },
 ];
 
 const defaultFilters: FilterState = {

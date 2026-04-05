@@ -10,7 +10,7 @@ import { ActivityCategory, ActivityStatus, DataSourceType, SyncStatus } from '..
 import { config } from '../config';
 import { culturePassScraperService } from './culturepass.scraper';
 import { eventbriteScraperService } from './eventbrite.scraper';
-import { visitSingaporeScraperService } from './visitsingapore.scraper';
+
 import { kallangScraperService } from './kallang.scraper';
 import { esplanadeScraperService } from './esplanade.scraper';
 
@@ -49,13 +49,6 @@ const DATA_SOURCES = [
     provider: 'Eventbrite',
     baseUrl: 'https://www.eventbrite.sg',
     resourceId: 'eventbrite-sg-scrape',
-    category: ActivityCategory.CULTURE,
-  },
-  {
-    name: 'VisitSingapore Happenings',
-    provider: 'Singapore Tourism Board',
-    baseUrl: 'https://www.visitsingapore.com',
-    resourceId: 'visitsingapore-happenings-scrape',
     category: ActivityCategory.CULTURE,
   },
   {
@@ -265,9 +258,6 @@ export class DataSyncService {
       return this.fetchFromEventbrite(source);
     }
 
-    if (source.name === 'VisitSingapore Happenings') {
-      return this.fetchFromVisitSingapore(source);
-    }
 
     if (source.name === 'The Kallang Events') {
       return this.fetchFromKallang(source);
@@ -322,12 +312,6 @@ export class DataSyncService {
     }
 
     return this.fetchFromEventbriteSitemap(source);
-  }
-
-  private async fetchFromVisitSingapore(_source: typeof DATA_SOURCES[0]): Promise<any[]> {
-    const records = await visitSingaporeScraperService.scrapeEvents(config.visitSingaporeMaxEvents);
-    if (records.length > 0) return records;
-    throw new Error('VisitSingapore returned 0 records');
   }
 
   private async fetchFromKallang(_source: typeof DATA_SOURCES[0]): Promise<any[]> {
