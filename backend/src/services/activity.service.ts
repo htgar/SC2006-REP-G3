@@ -36,7 +36,7 @@ export class ActivityService {
       where.category = criteria.category as ActivityCategory;
     }
     if (criteria.planningArea) {
-      where.address = { contains: criteria.planningArea, mode: 'insensitive' };
+      where.planningArea = criteria.planningArea;
     }
     if (criteria.hasInterestedNeighbours) {
       where.interests = { some: { isActive: true } };

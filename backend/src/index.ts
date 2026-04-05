@@ -57,6 +57,25 @@ app.use((req, _res, next) => {
 // ── Health check ────────────────────────────────────────────
 app.get('/health', (_req, res) => res.json({ status: 'ok', timestamp: new Date() }));
 
+// ── Sync status (public) ─────────────────────────────────────
+app.get('/api/sync/status', async (_req, res) => {
+  try {
+    const sources = await (await import('./utils/prisma')).default.dataSource.findMany({
+      select: { name: true, lastSyncAt: true },
+      orderBy: { name: 'asc' },
+    });
+    const staleThreshold = new Date(Date.now() - 23 * 60 * 60 * 1000);
+    const result = sources.map((s: any) => ({
+      name: s.name,
+      lastSyncAt: s.lastSyncAt,
+      isStale: !s.lastSyncAt || s.lastSyncAt < staleThreshold,
+    }));
+    res.json({ sources: result, checkedAt: new Date() });
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to fetch sync status' });
+  }
+});
+
 // ── Public routes ───────────────────────────────────────────
 app.use('/api/auth', authRoutes);
 app.use('/api/activities', activityRoutes); // GET routes are public, write routes protected

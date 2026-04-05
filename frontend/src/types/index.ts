@@ -178,7 +178,7 @@ export function mapBackendActivity(raw: any): Activity {
     startTime: startTimeStr,
     endTime: endTimeStr,
     location: raw.address,
-    neighbourhood: raw.organiser?.planningArea || extractPlanningArea(raw.address),
+    neighbourhood: raw.planningArea || raw.organiser?.planningArea || extractPlanningArea(raw.address),
     coordinates: { lat: raw.latitude ?? 1.3521, lng: raw.longitude ?? 103.8198 },
     organiserId: String(raw.organiser?.id || raw.organiserId || 0),
     organiserName: raw.organiser?.name || 'GoJio',

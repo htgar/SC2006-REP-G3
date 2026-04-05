@@ -22,11 +22,15 @@ interface Props {
 
 const CATEGORIES = ['All', 'Sports', 'Arts', 'Culture', 'Food', 'Wellness', 'Education', 'Community'];
 const PLANNING_AREAS = [
-  'All', 'Ang Mo Kio', 'Bedok', 'Bishan', 'Bukit Batok', 'Bukit Merah', 'Bukit Panjang',
-  'Bukit Timah', 'Central Area', 'Choa Chu Kang', 'Clementi', 'Geylang', 'Hougang',
-  'Jurong East', 'Jurong West', 'Kallang', 'Marine Parade', 'Novena', 'Pasir Ris',
-  'Punggol', 'Queenstown', 'Sembawang', 'Sengkang', 'Serangoon', 'Tampines',
-  'Toa Payoh', 'Woodlands', 'Yishun',
+  'All',
+  'Ang Mo Kio', 'Bedok', 'Bishan', 'Boon Lay', 'Bukit Batok', 'Bukit Merah',
+  'Bukit Panjang', 'Bukit Timah', 'Central Water Catchment', 'Changi', 'Choa Chu Kang',
+  'Clementi', 'Downtown Core', 'Geylang', 'Hougang', 'Jurong East', 'Jurong West',
+  'Kallang', 'Lim Chu Kang', 'Mandai', 'Marine Parade', 'Museum', 'Newton', 'Novena',
+  'Orchard', 'Outram', 'Pasir Ris', 'Paya Lebar', 'Pioneer', 'Punggol', 'Queenstown',
+  'River Valley', 'Rochor', 'Seletar', 'Sembawang', 'Sengkang', 'Serangoon',
+  'Singapore River', 'Southern Islands', 'Straits View', 'Tampines', 'Tanglin', 'Tengah',
+  'Toa Payoh', 'Tuas', 'Western Islands', 'Western Water Catchment', 'Woodlands', 'Yishun',
 ];
 const RADII = [{ value: 'All', label: 'Any distance' }, { value: '1', label: '1 km' },
   { value: '2', label: '2 km' }, { value: '5', label: '5 km' }];
