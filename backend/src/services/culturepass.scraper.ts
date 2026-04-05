@@ -37,9 +37,40 @@ const SG_CENTER = { lat: 1.3521, lng: 103.8198 };
 
 function toDateOrNull(value?: string): Date | null {
   if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date;
+  const ts = new Date(value);
+  if (isNaN(ts.getTime())) return null;
+  // Convert to SGT (UTC+8) to get the correct Singapore calendar date.
+  // e.g. API returns "2026-04-17T16:00:00Z" (= SGT midnight Apr 18) → store as Apr 18 UTC midnight
+  const SGT_MS = 8 * 60 * 60 * 1000;
+  const sgt = new Date(ts.getTime() + SGT_MS);
+  return new Date(Date.UTC(sgt.getUTCFullYear(), sgt.getUTCMonth(), sgt.getUTCDate(), 0, 0, 0, 0));
+}
+
+async function geocodeAddress(address: string): Promise<{ lat: number; lng: number; formattedAddress: string } | null> {
+  if (!address) return null;
+  const postalMatch = address.match(/\b(\d{6})\b/);
+  const searchVal = postalMatch
+    ? postalMatch[1]
+    : address.replace(/#\S+\s*/g, '').replace(/Singapore/gi, '').replace(/\s*,\s*/g, ' ').trim();
+  if (!searchVal) return null;
+  try {
+    const url = `https://www.onemap.gov.sg/api/common/elastic/search?searchVal=${encodeURIComponent(searchVal)}&returnGeom=Y&getAddrDetails=Y&pageNum=1`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const data = await res.json() as any;
+    const first = data?.results?.[0];
+    if (!first?.LATITUDE || !first?.LONGITUDE) return null;
+    const lat = parseFloat(first.LATITUDE);
+    const lng = parseFloat(first.LONGITUDE);
+    if (isNaN(lat) || isNaN(lng)) return null;
+    // Build a readable address from OneMap fields
+    const building = first.BUILDING && first.BUILDING !== 'NIL' ? first.BUILDING + ', ' : '';
+    const blk = first.BLK_NO && first.BLK_NO !== 'NIL' ? first.BLK_NO + ' ' : '';
+    const road = first.ROAD_NAME ? first.ROAD_NAME + ', ' : '';
+    const postal = first.POSTAL ? 'Singapore ' + first.POSTAL : 'Singapore';
+    const formattedAddress = (building + blk + road + postal).replace(/,\s*$/, '').trim();
+    return { lat, lng, formattedAddress };
+  } catch { return null; }
 }
 
 function normalizeEventUrl(url: string): string {
@@ -153,6 +184,54 @@ export class CulturePassScraperService {
         }
 
         if (items.length < pageSize) break;
+      }
+
+      // Enrich records with venue info from detail pages
+      for (const record of recordsById.values()) {
+        try {
+          await page.goto(record.externalLink, { waitUntil: 'networkidle', timeout: 40000 });
+          await page.waitForTimeout(1500);
+
+          const venueData = await page.evaluate(() => {
+            const doc = (globalThis as any).document;
+            let address = '';
+
+            // Try JSON-LD structured data first
+            const scripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]')) as any[];
+            for (const script of scripts) {
+              try {
+                const data = JSON.parse((script as any).textContent || '{}');
+                const item = Array.isArray(data) ? data[0] : data;
+                if (item?.['@type'] === 'Event' || item?.location) {
+                  const street = item.location?.address?.streetAddress || '';
+                  const postal = item.location?.address?.postalCode || '';
+                  const locality = item.location?.address?.addressLocality || '';
+                  address = postal || [street, locality].filter(Boolean).join(', ');
+                  if (address) break;
+                }
+              } catch { continue; }
+            }
+
+            // Fallback: extract 6-digit postal code from page body text
+            // CulturePass venue listings always show "Singapore XXXXXX"
+            if (!address) {
+              const bodyText = (doc.body as any)?.textContent || '';
+              const postalMatch = bodyText.match(/Singapore\s+(\d{6})/);
+              if (postalMatch) address = postalMatch[1];
+            }
+
+            return { address };
+          });
+
+          if (venueData.address && venueData.address !== 'Singapore') {
+            const geo = await geocodeAddress(venueData.address);
+            if (geo) {
+              record.address = geo.formattedAddress;
+              record.latitude = geo.lat;
+              record.longitude = geo.lng;
+            }
+          }
+        } catch { /* keep default */ }
       }
 
       return [...recordsById.values()];
