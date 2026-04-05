@@ -11,7 +11,7 @@ import { ActivityDetailPanel } from './ActivityDetailPage';
 
 const defaultFilters: FilterState = {
   category: 'All', planningArea: 'All', radiusKm: 'All',
-  hasInterestedNeighbours: false, sortBy: 'recent',
+  hasInterestedNeighbours: false, sortBy: 'recent', source: 'All',
 };
 
 export default function ExplorePage() {
@@ -31,17 +31,19 @@ export default function ExplorePage() {
   const [interestedIds, setInterestedIds] = useState<Set<string>>(new Set());
   const [showCycling, setShowCycling] = useState(false);
   const [showSportsSG, setShowSportsSG] = useState(false);
+  const [clusterFilter, setClusterFilter] = useState<Activity[] | null>(null);
 
   const search = searchParams.get('search') || '';
 
   const fetchActivities = useCallback(async () => {
     setLoading(true);
     try {
-      const params: any = { limit: 100, sortBy: filters.sortBy };
+      const params: any = { sortBy: filters.sortBy };
       if (filters.category !== 'All') params.category = filters.category.toUpperCase();
       if (filters.planningArea !== 'All') params.planningArea = filters.planningArea;
       if (filters.radiusKm !== 'All') params.radiusKm = parseFloat(filters.radiusKm);
       if (filters.hasInterestedNeighbours) params.hasInterestedNeighbours = true;
+      if (filters.source !== 'All') params.source = filters.source;
       const res = await activityService.browse(params);
       let list = res.activities;
       if (search) list = list.filter(a => a.title.toLowerCase().includes(search.toLowerCase()));
@@ -69,6 +71,11 @@ export default function ExplorePage() {
   const handleMapSelect = (activity: Activity) => {
     setSelectedActivity(activity);
     setShowDetail(true);
+  };
+
+  const handleClusterClick = (clusterActivities: Activity[]) => {
+    setClusterFilter(clusterActivities);
+    setView('list');
   };
 
   return (
@@ -130,6 +137,7 @@ export default function ExplorePage() {
           <>
             <ActivityMap activities={activities} selectedActivity={selectedActivity}
               onSelectActivity={handleMapSelect} onViewDetails={a => navigate(`/activities/${a.id}`)}
+              onClusterClick={handleClusterClick} onOnlineClick={handleClusterClick}
               showCycling={showCycling} showSportsSG={showSportsSG} />
             <div className="absolute top-3 right-3 z-[1000] flex flex-col gap-2">
               <button
@@ -160,8 +168,14 @@ export default function ExplorePage() {
           </>
         ) : (
           <div className="h-full overflow-y-auto p-6 bg-[#f5f5f7]">
+            {clusterFilter && (
+              <div className="mb-4 flex items-center gap-3 bg-[#5661f6]/10 border border-[#5661f6]/20 rounded-xl px-4 py-3">
+                <span className="text-sm text-[#5661f6] font-medium">Showing {clusterFilter.length} events at this location</span>
+                <button onClick={() => setClusterFilter(null)} className="ml-auto text-xs text-gray-500 hover:text-gray-700 underline">Clear</button>
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {activities.map((activity, i) => (
+              {(clusterFilter || activities).map((activity, i) => (
                 <motion.div key={activity.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.03 }}>
                   <ActivityCard activity={activity}

@@ -58,28 +58,33 @@ function toDateTime(dateStr: string, timeStr?: string): Date | null {
   }
 }
 
-function normalizeEventUrl(href: string): string {
-  try {
-    if (href.startsWith('http')) return href;
-    return new URL(href, EVENTBRITE_BASE).toString();
-  } catch {
-    return SINGAPORE_EVENTS_URL;
-  }
+
+function buildDescription(description: string): string {
+  return description.trim().slice(0, 1000) || 'Imported from Eventbrite Singapore';
 }
 
-function buildDescription(eventData: EventData): string {
-  const parts: string[] = [];
-  if (eventData.description) parts.push(eventData.description);
-  if (eventData.dateText) parts.push(`Date: ${eventData.dateText}`);
-  if (eventData.timeText) parts.push(`Time: ${eventData.timeText}`);
-  if (eventData.venueText) parts.push(`Venue: ${eventData.venueText}`);
-  if (eventData.priceText) parts.push(`Price: ${eventData.priceText}`);
-
-  if (parts.length === 0) {
-    return 'Imported from Eventbrite Singapore';
+async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
+  if (!address) return null;
+  // Singapore postal codes (6 digits) are unique and most reliable for geocoding
+  const postalMatch = address.match(/\b(\d{6})\b/);
+  const searchVal = postalMatch
+    ? postalMatch[1]
+    : address.replace(/#\S+\s*/g, '').replace(/Singapore/gi, '').replace(/\s*,\s*/g, ' ').trim();
+  if (!searchVal) return null;
+  try {
+    const url = `https://www.onemap.gov.sg/api/common/elastic/search?searchVal=${encodeURIComponent(searchVal)}&returnGeom=Y&getAddrDetails=Y&pageNum=1`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const data = await res.json() as any;
+    const first = data?.results?.[0];
+    if (!first?.LATITUDE || !first?.LONGITUDE) return null;
+    const lat = parseFloat(first.LATITUDE);
+    const lng = parseFloat(first.LONGITUDE);
+    if (isNaN(lat) || isNaN(lng)) return null;
+    return { lat, lng };
+  } catch {
+    return null;
   }
-
-  return parts.join('\n').slice(0, 1000);
 }
 
 export class EventbriteScraperService {
@@ -235,40 +240,71 @@ export class EventbriteScraperService {
 
           const detailedData = await page.evaluate(() => {
             const doc = (globalThis as any).document;
-            // Extract detailed description
-            const descriptionElement = doc.querySelector('[data-testid="event-description"]') ||
-                                     doc.querySelector('[class*="description"]') ||
-                                     doc.querySelector('[class*="summary"]');
-            const description = descriptionElement?.textContent?.trim() || '';
 
-            // Try to get more precise venue information
-            const venueElement = doc.querySelector('[data-testid="venue-name"]') ||
-                               doc.querySelector('[class*="venue"]') ||
-                               doc.querySelector('[data-testid="event-card-venue"]');
-            const venueText = venueElement?.textContent?.trim() || '';
+            // Extract from JSON-LD (most reliable source)
+            let ldAddress = '';
+            let ldLat = 0;
+            let ldLng = 0;
+            let ldStartTime = '';
+            let ldEndTime = '';
+            let ldDescription = '';
 
-            return {
-              description,
-              venueText: venueText || undefined,
-            };
+            const scripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]')) as any[];
+            for (const script of scripts) {
+              try {
+                const data = JSON.parse((script as any).textContent || '{}');
+                const item = Array.isArray(data) ? data[0] : data;
+                if (item?.['@type'] === 'Event' || item?.startDate) {
+                  ldDescription = (item.description || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+                  ldStartTime = item.startDate || '';
+                  ldEndTime = item.endDate || '';
+                  ldLat = item.location?.geo?.latitude ? parseFloat(item.location.geo.latitude) : 0;
+                  ldLng = item.location?.geo?.longitude ? parseFloat(item.location.geo.longitude) : 0;
+                  const street = item.location?.address?.streetAddress || '';
+                  const locality = item.location?.address?.addressLocality || '';
+                  ldAddress = [street, locality].filter(Boolean).join(', ');
+                  break;
+                }
+              } catch { continue; }
+            }
+
+            // Fallback: DOM description
+            if (!ldDescription) {
+              const el = doc.querySelector('[data-testid="event-description"]') ||
+                         doc.querySelector('[class*="description"]');
+              ldDescription = (el as any)?.textContent?.trim() || '';
+            }
+
+            return { description: ldDescription, address: ldAddress, lat: ldLat, lng: ldLng, startTime: ldStartTime, endTime: ldEndTime };
           });
 
-          // Update event data with detailed information
-          eventData.description = detailedData.description || eventData.description;
-          if (detailedData.venueText) {
-            eventData.venueText = detailedData.venueText;
+          let lat = detailedData.lat || 0;
+          let lng = detailedData.lng || 0;
+
+          // Geocode via OneMap if JSON-LD had no coordinates but we have an address
+          if ((!lat || !lng) && detailedData.address) {
+            const geo = await geocodeAddress(detailedData.address);
+            if (geo) { lat = geo.lat; lng = geo.lng; }
           }
+
+          // If no coordinates found, mark as online event
+          const isOnline = !lat || !lng;
+          if (isOnline) { lat = SG_CENTER.lat; lng = SG_CENTER.lng; }
+
+          const address = isOnline ? 'Online' : (detailedData.address || eventData.venueText || 'Singapore');
+          const startTime = detailedData.startTime ? new Date(detailedData.startTime) : toDateTime(eventData.dateText, eventData.timeText);
+          const endTime = detailedData.endTime ? new Date(detailedData.endTime) : null;
 
           records.push({
             externalId: `eventbrite:${eventId}`,
             title: eventData.title.slice(0, 255),
-            description: buildDescription(eventData),
-            address: (eventData.venueText || 'Singapore').slice(0, 500),
-            latitude: SG_CENTER.lat,
-            longitude: SG_CENTER.lng,
+            description: buildDescription(detailedData.description || eventData.description),
+            address: address.slice(0, 500),
+            latitude: lat,
+            longitude: lng,
             externalLink: eventData.url,
-            startTime: toDateTime(eventData.dateText, eventData.timeText),
-            endTime: null, // Eventbrite doesn't always provide end times on cards
+            startTime,
+            endTime,
           });
 
           processed++;
@@ -280,7 +316,7 @@ export class EventbriteScraperService {
           records.push({
             externalId: `eventbrite:${eventId}`,
             title: eventData.title.slice(0, 255),
-            description: buildDescription(eventData),
+            description: buildDescription(eventData.description),
             address: (eventData.venueText || 'Singapore').slice(0, 500),
             latitude: SG_CENTER.lat,
             longitude: SG_CENTER.lng,

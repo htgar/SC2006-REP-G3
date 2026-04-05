@@ -21,13 +21,15 @@ export class ActivityService {
     hasInterestedNeighbours?: boolean;
     sortBy?: string;
     status?: string;
+    source?: string;
   }): Promise<{ activities: any[]; total: number }> {
     const page = criteria.page || 1;
-    const limit = Math.min(criteria.limit || 20, 100);
+    const limit = criteria.limit || 1000;
     const skip = (page - 1) * limit;
 
     const where: any = {
       status: ActivityStatus.PUBLISHED,
+      startTime: { gte: new Date() },
     };
 
     if (criteria.category) {
@@ -38,6 +40,13 @@ export class ActivityService {
     }
     if (criteria.hasInterestedNeighbours) {
       where.interests = { some: { isActive: true } };
+    }
+    if (criteria.source) {
+      if (criteria.source === 'user') {
+        where.dataSourceType = DataSourceType.USER_GENERATED;
+      } else {
+        where.dataSource = { name: criteria.source };
+      }
     }
 
     let orderBy: any = { createdAt: 'desc' };
@@ -57,6 +66,7 @@ export class ActivityService {
           images: true,
           organiser: { select: { id: true, name: true, planningArea: true } },
           _count: { select: { interests: { where: { isActive: true } } } },
+          dataSource: { select: { name: true } },
         },
       }),
       this.prisma.activity.count({ where }),
@@ -318,6 +328,7 @@ export class ActivityService {
       ...a,
       interestedCount: a._count?.interests ?? 0,
       _count: undefined,
+      sourceName: a.dataSource?.name ?? (a.dataSourceType === DataSourceType.USER_GENERATED ? 'User Created' : null),
     };
   }
 }

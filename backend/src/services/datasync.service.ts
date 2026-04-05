@@ -175,6 +175,8 @@ export class DataSyncService {
                 longitude: record.longitude,
                 externalLink: record.externalLink,
                 status: ActivityStatus.PUBLISHED,
+                ...(record.startTime && { startTime: record.startTime }),
+                ...(record.endTime && { endTime: record.endTime }),
               },
             });
             await this.prisma.activityImportRecord.update({

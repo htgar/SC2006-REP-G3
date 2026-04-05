@@ -15,10 +15,10 @@ export class ActivityController {
   async browse(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { page, limit, category, planningArea, radiusKm, latitude, longitude,
-              hasInterestedNeighbours, sortBy } = req.query as any;
+              hasInterestedNeighbours, sortBy, source } = req.query as any;
       const result = await activityService.browse({
         page: page ? parseInt(page) : 1,
-        limit: limit ? parseInt(limit) : 20,
+        limit: limit ? parseInt(limit) : undefined,
         category,
         planningArea,
         radiusKm: radiusKm ? parseFloat(radiusKm) : undefined,
@@ -26,6 +26,7 @@ export class ActivityController {
         longitude: longitude ? parseFloat(longitude) : undefined,
         hasInterestedNeighbours: hasInterestedNeighbours === 'true',
         sortBy,
+        source,
       });
       res.json(result);
     } catch (err) { next(err); }
