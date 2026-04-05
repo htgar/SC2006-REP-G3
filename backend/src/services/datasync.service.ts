@@ -17,13 +17,6 @@ import { assignPlanningArea } from '../utils/planningArea';
 // data.gov.sg API endpoints (public, no auth required)
 const DATA_SOURCES = [
   {
-    name: 'SportSG Sport Facilities',
-    provider: 'SportSG',
-    baseUrl: 'https://data.gov.sg/api/action/datastore_search',
-    resourceId: 'a3c2c547-e869-4fdf-9459-d56c30c10c11', // Sport facilities
-    category: ActivityCategory.SPORTS,
-  },
-  {
     name: 'SG Culture Pass',
     provider: 'National Arts Council',
     baseUrl: 'https://www.sgculturepass.gov.sg',
