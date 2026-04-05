@@ -13,7 +13,7 @@ const WEATHER_ICONS: Record<string, string> = {
 };
 import { useAuth } from '../contexts/AuthContext';
 import { activityService, connectionService } from '../services';
-import { Activity } from '../types';
+import { Activity, getActivityFallback } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 
@@ -35,7 +35,7 @@ export function ActivityDetailPanel({ activity, isInterested, onToggleInterest, 
       <div className="bg-white rounded-2xl max-w-md w-full max-h-[85vh] overflow-y-auto shadow-2xl">
         <div className="relative h-52">
           <img src={activity.imageUrl} alt={activity.title} className="w-full h-full object-cover rounded-t-2xl"
-            onError={e => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'; }} />
+            onError={e => { (e.target as HTMLImageElement).src = getActivityFallback(activity); }} />
           <button onClick={onClose} className="absolute top-3 right-3 p-1.5 bg-white rounded-full shadow">
             <X className="h-4 w-4" />
           </button>
@@ -193,7 +193,7 @@ export default function ActivityDetailPage() {
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
           className="relative h-72 md:h-96 rounded-2xl overflow-hidden shadow-lg">
           <img src={activity.imageUrl} alt={activity.title} className="w-full h-full object-cover"
-            onError={e => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'; }} />
+            onError={e => { (e.target as HTMLImageElement).src = getActivityFallback(activity); }} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
           <div className="absolute bottom-5 left-5 right-5 text-white">
             <span className="bg-white/20 backdrop-blur-sm text-white text-xs px-3 py-1 rounded-full mb-2 inline-block">

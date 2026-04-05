@@ -31,6 +31,19 @@ export const activityService = {
     await apiClient.delete(`/activities/${id}`);
   },
 
+  async addImages(id: string, files: File[]): Promise<any[]> {
+    const data = new FormData();
+    files.forEach(f => data.append('images', f));
+    const res = await apiClient.post(`/activities/${id}/images`, data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  async deleteImage(activityId: string, imageId: number): Promise<void> {
+    await apiClient.delete(`/activities/${activityId}/images/${imageId}`);
+  },
+
   async getMyActivities(): Promise<Activity[]> {
     const res = await apiClient.get('/activities/mine');
     return (res.data || []).map(mapBackendActivity);

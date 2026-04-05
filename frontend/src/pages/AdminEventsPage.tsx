@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, Shield, Trash2, Search, X } from 'lucide-react';
+import { RefreshCw, Shield, Trash2, Search, X, Pencil } from 'lucide-react';
 import { adminService } from '../services';
 import { Activity } from '../types';
 import { toast } from 'sonner';
@@ -227,6 +227,10 @@ export default function AdminEventsPage() {
                   <button onClick={() => navigate(`/activities/${event.id}`)}
                     className="px-3 py-1.5 text-xs border border-gray-200 rounded-lg hover:bg-gray-50">
                     View
+                  </button>
+                  <button onClick={() => navigate(`/activities/${event.id}/edit`, { state: { from: 'admin' } })}
+                    className="px-3 py-1.5 text-xs bg-[#5661f6]/10 border border-[#5661f6]/20 text-[#5661f6] rounded-lg hover:bg-[#5661f6]/20 flex items-center gap-1">
+                    <Pencil className="h-3.5 w-3.5" /> Edit
                   </button>
                   <button onClick={() => remove(event.id)}
                     className="px-3 py-1.5 text-xs bg-red-50 border border-red-200 text-red-600 rounded-lg hover:bg-red-100 flex items-center gap-1">

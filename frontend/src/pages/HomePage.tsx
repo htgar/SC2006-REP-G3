@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { MapPin, Calendar, Clock, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { activityService } from '../services';
-import { Activity } from '../types';
+import { Activity, getActivityFallback } from '../types';
 
 const getCatColor = (cat: string) => ({
   Sports: 'bg-orange-100 text-orange-800', Arts: 'bg-purple-100 text-purple-800',
@@ -23,7 +23,7 @@ function ActivityCardMini({ activity, onClick }: { activity: Activity; onClick: 
     <div onClick={onClick} className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow cursor-pointer">
       <div className="h-44 overflow-hidden relative">
         <img src={activity.imageUrl} alt={activity.title} className="w-full h-full object-cover"
-          onError={e => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'; }} />
+          onError={e => { (e.target as HTMLImageElement).src = getActivityFallback(activity); }} />
         <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-medium ${getCatColor(activity.category)}`}>
           {activity.category}
         </span>

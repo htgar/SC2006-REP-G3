@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Calendar, Users, Plus } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { activityService } from '../services';
-import { Activity } from '../types';
+import { Activity, getActivityFallback } from '../types';
 
 function EventCard({ activity, onClick, badge }: { activity: Activity; onClick: () => void; badge?: string }) {
   return (
     <div onClick={onClick} className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer flex">
       <div className="w-28 h-28 overflow-hidden flex-shrink-0">
         <img src={activity.imageUrl} alt={activity.title} className="w-full h-full object-cover"
-          onError={e => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=400'; }} />
+          onError={e => { (e.target as HTMLImageElement).src = getActivityFallback(activity); }} />
       </div>
       <div className="flex-1 p-4 min-w-0">
         <div className="flex items-start justify-between gap-2">

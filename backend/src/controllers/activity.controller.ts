@@ -72,7 +72,7 @@ export class ActivityController {
       if (data.startTime) data.startTime = new Date(data.startTime);
       if (data.endTime) data.endTime = new Date(data.endTime);
 
-      const updated = await activityService.update(activityId, req.user!.userId, data);
+      const updated = await activityService.update(activityId, req.user!.userId, data, req.user!.role === 'ADMIN');
 
       // Notify interested users of major update
       const interests = await prisma.interest.findMany({
@@ -105,7 +105,7 @@ export class ActivityController {
         include: { interests: { where: { isActive: true }, select: { participantId: true } } },
       });
 
-      await activityService.delete(activityId, req.user!.userId);
+      await activityService.delete(activityId, req.user!.userId, req.user!.role === 'ADMIN');
 
       // Notify interested users
       if (activity) {
@@ -150,6 +150,17 @@ export class ActivityController {
         })
       ));
       res.status(201).json(images);
+    } catch (err) { next(err); }
+  }
+
+  /** Delete a single image from an activity */
+  async deleteImage(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const imageId = parseInt(req.params.imageId);
+      const image = await prisma.activityImage.findUnique({ where: { id: imageId } });
+      if (!image) { res.status(404).json({ message: 'Image not found' }); return; }
+      await prisma.activityImage.delete({ where: { id: imageId } });
+      res.json({ message: 'Image deleted' });
     } catch (err) { next(err); }
   }
 }
