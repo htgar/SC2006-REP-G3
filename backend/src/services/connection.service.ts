@@ -226,6 +226,7 @@ export class ConnectionService {
             planningArea: true,
             interestPreferences: true,
             locationSharingEnabled: true,
+            profileVisibility: true,
             latitude: true,
             longitude: true,
           },
@@ -256,11 +257,17 @@ export class ConnectionService {
     return interests
       .map((i: any) => {
         const reqInfo = requestStatusMap.get(i.participantId);
+        const canSeeDetails =
+          i.participant.profileVisibility === 'PUBLIC' ||
+          (i.participant.profileVisibility === 'NEIGHBOURS_ONLY' &&
+            i.participant.planningArea === currentUser.planningArea);
         return {
-          planningArea: i.participant.planningArea,
-          commonInterests: i.participant.interestPreferences?.filter((p: string) =>
-            currentUser.interestPreferences?.includes(p as any)
-          ).length ?? 0,
+          planningArea: canSeeDetails ? i.participant.planningArea : null,
+          commonInterests: canSeeDetails
+            ? (i.participant.interestPreferences?.filter((p: string) =>
+                currentUser.interestPreferences?.includes(p as any)
+              ).length ?? 0)
+            : 0,
           interestedSince: i.createdAt,
           participantId: i.participantId,
           requestStatus: reqInfo?.status ?? null,
@@ -280,6 +287,28 @@ export class ConnectionService {
   ): Promise<any> {
     if (senderId === receiverId) {
       throw new ValidationError('You cannot send a connection request to yourself');
+    }
+
+    const receiver = await this.prisma.user.findUnique({
+      where: { id: receiverId },
+      select: { messagePermission: true },
+    });
+    if (receiver?.messagePermission === 'NOBODY') {
+      throw new ValidationError('This user does not accept connection requests');
+    }
+    if (receiver?.messagePermission === 'CONNECTIONS_ONLY') {
+      const alreadyAccepted = await this.prisma.connectionRequest.findFirst({
+        where: {
+          status: RequestStatus.ACCEPTED,
+          OR: [
+            { senderId, receiverId },
+            { senderId: receiverId, receiverId: senderId },
+          ],
+        },
+      });
+      if (!alreadyAccepted) {
+        throw new ValidationError('This user only accepts messages from existing connections');
+      }
     }
 
     const existing = await this.prisma.connectionRequest.findFirst({
