@@ -11,9 +11,8 @@ const router = Router();
 
 // Public routes
 router.get('/', (req, res, next) => activityController.browse(req, res, next));
-router.get('/:id', (req, res, next) => activityController.getById(req, res, next));
 
-// Authenticated user routes
+// Authenticated user routes — specific paths MUST come before /:id wildcard
 router.post('/',
   authMiddleware,
   requireUserRole,
@@ -26,15 +25,12 @@ router.get('/mine',
   (req, res, next) => activityController.getMyActivities(req, res, next)
 );
 
-router.get('/organiser/mine',
-  authMiddleware,
-  (req, res, next) => activityController.getMyActivities(req, res, next)
-);
-
 router.get('/participant/interests',
   authMiddleware,
   (req, res, next) => activityController.getMyInterests(req, res, next)
 );
+
+router.get('/:id', (req, res, next) => activityController.getById(req, res, next));
 
 router.patch('/:id',
   authMiddleware,

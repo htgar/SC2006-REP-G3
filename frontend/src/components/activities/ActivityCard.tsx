@@ -10,11 +10,12 @@ interface Props {
   showInterestButton?: boolean;
   isInterested?: boolean;
   onToggleInterest?: (e: React.MouseEvent) => void;
+  isOrganiser?: boolean;
 }
 
 export const ActivityCard: React.FC<Props> = ({
   activity, onSelect, isSelected = false,
-  showInterestButton = true, isInterested = false, onToggleInterest,
+  showInterestButton = true, isInterested = false, onToggleInterest, isOrganiser = false,
 }) => {
   const formatDate = (d: string) =>
     new Date(d).toLocaleDateString('en-SG', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -88,16 +89,23 @@ export const ActivityCard: React.FC<Props> = ({
           </div>
 
           {showInterestButton && onToggleInterest && (
-            <button
-              onClick={e => { e.stopPropagation(); onToggleInterest(e); }}
-              className={`w-full py-2 rounded-xl text-sm font-medium transition-all ${
-                isInterested
-                  ? 'bg-[#5661f6] text-white'
-                  : 'border border-[#5661f6] text-[#5661f6] hover:bg-[#5661f6]/5'
-              }`}
-            >
-              {isInterested ? 'Interested ✓' : "I'm Interested"}
-            </button>
+            isOrganiser ? (
+              <button disabled
+                className="w-full py-2 rounded-xl text-sm font-medium bg-[#5661f6]/10 text-[#5661f6]">
+                Hosting
+              </button>
+            ) : (
+              <button
+                onClick={e => { e.stopPropagation(); onToggleInterest(e); }}
+                className={`w-full py-2 rounded-xl text-sm font-medium transition-all ${
+                  isInterested
+                    ? 'bg-[#5661f6] text-white'
+                    : 'border border-[#5661f6] text-[#5661f6] hover:bg-[#5661f6]/5'
+                }`}
+              >
+                {isInterested ? 'Interested ✓' : "I'm Interested"}
+              </button>
+            )
           )}
         </div>
       </div>

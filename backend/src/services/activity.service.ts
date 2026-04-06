@@ -188,6 +188,11 @@ export class ActivityService {
       include: { images: true, organiser: { select: { id: true, name: true } } },
     });
 
+    // Auto-register organiser as participant so the event appears under "Events I've Joined"
+    await this.prisma.interest.create({
+      data: { participantId: organiserId, activityId: activity.id, isActive: true },
+    });
+
     return this.formatActivity(activity);
   }
 
