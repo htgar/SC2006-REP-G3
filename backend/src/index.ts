@@ -106,8 +106,8 @@ initializeWebSocket(io);
 
 // ── Server startup ──────────────────────────────────────────
 const PORT = config.port || 3001;
-const DB_CONNECT_MAX_ATTEMPTS = parseInt(process.env.DB_CONNECT_MAX_ATTEMPTS || '30', 10);
-const DB_CONNECT_RETRY_DELAY_MS = parseInt(process.env.DB_CONNECT_RETRY_DELAY_MS || '2000', 10);
+const DB_CONNECT_MAX_ATTEMPTS = parseInt(process.env.DB_CONNECT_MAX_ATTEMPTS || '5', 10);
+const DB_CONNECT_RETRY_DELAY_MS = parseInt(process.env.DB_CONNECT_RETRY_DELAY_MS || '1000', 10);
 
 async function connectToDatabaseWithRetry() {
   for (let attempt = 1; attempt <= DB_CONNECT_MAX_ATTEMPTS; attempt += 1) {
