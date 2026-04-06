@@ -150,7 +150,7 @@ export function mapBackendUser(raw: any): User {
   };
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace('/api', '');
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace('/api', '');
 
 function prefixUpload(url: string | undefined): string | undefined {
   if (!url) return undefined;
