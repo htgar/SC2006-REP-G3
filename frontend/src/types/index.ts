@@ -3,6 +3,8 @@
  * to match the shape the Figma components expect.
  */
 
+import { resolveApiOrigin } from '../lib/api-url';
+
 // ─── Domain types (used in components) ─────────────────────────────────────
 
 export interface User {
@@ -150,7 +152,7 @@ export function mapBackendUser(raw: any): User {
   };
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace('/api', '');
+const API_BASE = resolveApiOrigin();
 
 function prefixUpload(url: string | undefined): string | undefined {
   if (!url) return undefined;

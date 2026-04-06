@@ -363,7 +363,7 @@ Expose backend via Tailscale Funnel to the backend host/port from `backend.funne
 ### Target 2 — Intranet-only VPS full Docker stack (backup)
 
 1. Configure `deploy/env/backend.common.env` and `deploy/env/backend.vps.env`.
-2. Bind frontend to private intranet IP in `backend.vps.env` (`VPS_FRONTEND_BIND_IP`).
+2. Bind frontend on all VPS interfaces in `backend.vps.env` (`VPS_FRONTEND_BIND_IP=0.0.0.0`) unless you intentionally restrict it.
 3. Start stack:
 
 ```bash
@@ -376,7 +376,7 @@ This target serves frontend from Docker Nginx and proxies `/api`, `/socket.io`, 
 
 - `deploy/env/backend.common.env`: shared backend + DB/Redis env values.
 - `deploy/env/backend.funnel.env`: Funnel-only overrides (`FRONTEND_URL`, backend bind/port).
-- `deploy/env/backend.vps.env`: VPS-only overrides (`FRONTEND_URL`, frontend bind/port, `VPS_VITE_API_URL`).
+- `deploy/env/backend.vps.env`: VPS-only overrides (`FRONTEND_URL`, backend/frontend bind/port, `VPS_VITE_API_URL`).
 
 ### Stop stacks
 
