@@ -19,6 +19,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
 
   redis:
     image: redis:7-alpine
@@ -46,7 +47,6 @@ services:
       - ./backend:/app
       - /app/node_modules
       - backend_uploads:/app/uploads
-    command: npm run dev
 
   frontend:
     build:
