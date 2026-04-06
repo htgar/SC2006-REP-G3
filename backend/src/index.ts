@@ -106,16 +106,28 @@ initializeWebSocket(io);
 
 // ── Server startup ──────────────────────────────────────────
 const PORT = config.port || 3001;
+const DB_CONNECT_MAX_ATTEMPTS = parseInt(process.env.DB_CONNECT_MAX_ATTEMPTS || '30', 10);
+const DB_CONNECT_RETRY_DELAY_MS = parseInt(process.env.DB_CONNECT_RETRY_DELAY_MS || '2000', 10);
+
+async function connectToDatabaseWithRetry() {
+  for (let attempt = 1; attempt <= DB_CONNECT_MAX_ATTEMPTS; attempt += 1) {
+    try {
+      await prisma.$connect();
+      console.log(`[DB] PostgreSQL connected (attempt ${attempt}/${DB_CONNECT_MAX_ATTEMPTS})`);
+      return;
+    } catch (err) {
+      if (attempt === DB_CONNECT_MAX_ATTEMPTS) {
+        console.error('[DB] Failed to connect to database:', err);
+        process.exit(1);
+      }
+      console.warn(`[DB] Connection attempt ${attempt}/${DB_CONNECT_MAX_ATTEMPTS} failed. Retrying in ${DB_CONNECT_RETRY_DELAY_MS}ms...`);
+      await new Promise((resolve) => setTimeout(resolve, DB_CONNECT_RETRY_DELAY_MS));
+    }
+  }
+}
 
 async function main() {
-  // Verify DB connection
-  try {
-    await prisma.$connect();
-    console.log('[DB] PostgreSQL connected');
-  } catch (err) {
-    console.error('[DB] Failed to connect to database:', err);
-    process.exit(1);
-  }
+  await connectToDatabaseWithRetry();
 
   httpServer.listen(PORT, () => {
     console.log(`[Server] GoJio Backend running on port ${PORT} (${config.nodeEnv})`);
