@@ -2,9 +2,10 @@
  * Axios API client — adds JWT auth header and handles 401/errors globally
  */
 import axios from 'axios';
+import { resolveApiUrl } from '../lib/api-url';
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: resolveApiUrl(),
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true,
 });

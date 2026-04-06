@@ -4,6 +4,7 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { io, Socket } from 'socket.io-client';
+import { resolveSocketUrl } from '../lib/api-url';
 import { useAuth } from './AuthContext';
 
 interface BadgeCounts {
@@ -25,7 +26,7 @@ interface SocketContextType {
 
 const SocketContext = createContext<SocketContextType | undefined>(undefined);
 
-const SOCKET_URL = (import.meta.env.VITE_API_URL || '/api').replace('/api', '');
+const SOCKET_URL = resolveSocketUrl();
 
 export function SocketProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
