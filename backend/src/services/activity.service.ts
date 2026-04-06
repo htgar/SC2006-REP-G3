@@ -267,6 +267,7 @@ export class ActivityService {
             images: true,
             organiser: { select: { id: true, name: true, planningArea: true } },
             _count: { select: { interests: { where: { isActive: true } } } },
+            dataSource: { select: { name: true } },
           },
         },
       },
