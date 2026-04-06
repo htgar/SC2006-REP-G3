@@ -25,8 +25,8 @@ function fmtTime(t: string) {
 }
 
 // Inline mini panel used from ExplorePage
-export function ActivityDetailPanel({ activity, isInterested, onToggleInterest, onClose, onViewFull }: {
-  activity: Activity; isInterested: boolean;
+export function ActivityDetailPanel({ activity, isInterested, onToggleInterest, onClose, onViewFull, isOrganiser }: {
+  activity: Activity; isInterested: boolean; isOrganiser?: boolean;
   onToggleInterest: () => void; onClose: () => void; onViewFull?: () => void;
 }) {
   const navigate = useNavigate();
@@ -51,12 +51,18 @@ export function ActivityDetailPanel({ activity, isInterested, onToggleInterest, 
           </div>
           <p className="text-sm text-gray-700 line-clamp-3">{activity.description}</p>
           <div className="flex gap-3">
-            <button onClick={onToggleInterest}
-              className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                isInterested ? 'bg-green-500 text-white' : 'bg-[#5661f6] text-white hover:bg-[#4551e6]'
-              }`}>
-              {isInterested ? '✓ Interested' : "I'm Interested"}
-            </button>
+            {isOrganiser ? (
+              <button disabled className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-[#5661f6]/10 text-[#5661f6]">
+                You're Hosting
+              </button>
+            ) : (
+              <button onClick={onToggleInterest}
+                className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  isInterested ? 'bg-green-500 text-white' : 'bg-[#5661f6] text-white hover:bg-[#4551e6]'
+                }`}>
+                {isInterested ? '✓ Interested' : "I'm Interested"}
+              </button>
+            )}
             <button onClick={onViewFull || (() => navigate(`/activities/${activity.id}`))}
               className="flex-1 py-2.5 rounded-xl text-sm font-medium border border-[#5661f6] text-[#5661f6] hover:bg-[#5661f6]/5 transition-all">
               View Details

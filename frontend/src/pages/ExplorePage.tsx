@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { MapIcon, List, Bike } from 'lucide-react';
 import { activityService, connectionService } from '../services';
 import { Activity, getActivityFallback } from '../types';
+import { useAuth } from '../contexts/AuthContext';
 import { ActivityCard } from '../components/activities/ActivityCard';
 import { ActivityMap } from '../components/activities/ActivityMap';
 import { FilterPanel, FilterState } from '../components/activities/FilterPanel';
@@ -17,6 +18,7 @@ const defaultFilters: FilterState = {
 export default function ExplorePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user } = useAuth();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -100,6 +102,7 @@ export default function ExplorePage() {
   useEffect(() => { fetchActivities(); }, [fetchActivities]);
 
   const handleToggleInterest = async (activity: Activity) => {
+    if (activity.organiserId === String(user?.id)) return;
     const wasInterested = interestedIds.has(activity.id) || !!activity.isInterested;
     const delta = wasInterested ? -1 : 1;
     const updateCount = (a: Activity) =>
@@ -241,6 +244,7 @@ export default function ExplorePage() {
                     isSelected={selectedActivity?.id === activity.id}
                     isInterested={interestedIds.has(activity.id) || !!activity.isInterested}
                     onToggleInterest={e => { e.stopPropagation(); handleToggleInterest(activity); }}
+                    isOrganiser={activity.organiserId === String(user?.id)}
                   />
                 </motion.div>
               ))}
@@ -256,6 +260,7 @@ export default function ExplorePage() {
           onToggleInterest={() => handleToggleInterest(selectedActivity)}
           onClose={() => setShowDetail(false)}
           onViewFull={() => navigate(`/activities/${selectedActivity.id}`)}
+          isOrganiser={selectedActivity.organiserId === String(user?.id)}
         />
       )}
     </div>

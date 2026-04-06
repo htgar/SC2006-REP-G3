@@ -87,7 +87,8 @@ export default function MyActivitiesPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {upcoming.map(a => <EventCard key={a.id} activity={a} onClick={() => navigate(`/activities/${a.id}`)} />)}
+                  {upcoming.map(a => <EventCard key={a.id} activity={a} onClick={() => navigate(`/activities/${a.id}`)}
+                    badge={a.organiserId === String(user?.id) ? 'Organiser' : undefined} />)}
                 </div>
               )}
             </section>
@@ -95,7 +96,8 @@ export default function MyActivitiesPage() {
               <section>
                 <h2 className="text-lg font-semibold mb-3 text-gray-400">Past ({past.length})</h2>
                 <div className="space-y-3 opacity-60">
-                  {past.map(a => <EventCard key={a.id} activity={a} onClick={() => navigate(`/activities/${a.id}`)} badge="Past" />)}
+                  {past.map(a => <EventCard key={a.id} activity={a} onClick={() => navigate(`/activities/${a.id}`)}
+                    badge={a.organiserId === String(user?.id) ? 'Organiser' : 'Past'} />)}
                 </div>
               </section>
             )}
