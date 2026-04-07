@@ -183,7 +183,7 @@ export default function ExplorePage() {
               </div>
               <div className="p-3 space-y-1">
                 <p className="font-semibold text-[14px] line-clamp-2 leading-snug">{activity.title}</p>
-                <p className="text-xs text-gray-500">📅 {new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</p>
+                <p className="text-xs text-gray-500">📅 {new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}</p>
                 <p className="text-xs text-gray-500">📍 {activity.neighbourhood}</p>
                 <p className="text-xs text-gray-500">👥 {activity.currentParticipants}/{activity.maxParticipants}</p>
               </div>

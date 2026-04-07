@@ -58,7 +58,7 @@ export default function AnalyticsDashboardPage() {
     : [];
 
   const trendData = detail?.viewTrend?.map((t: any) => ({
-    date: new Date(t.periodStart).toLocaleDateString('en-SG', { month: 'short', day: 'numeric' }),
+    date: new Date(t.periodStart).toLocaleDateString('en-SG', { month: 'short', day: 'numeric', timeZone: 'Asia/Singapore' }),
     views: t.viewCount,
   })) || [];
 

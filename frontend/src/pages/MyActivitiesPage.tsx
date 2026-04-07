@@ -17,7 +17,7 @@ function EventCard({ activity, onClick, badge }: { activity: Activity; onClick: 
           <p className="font-semibold text-sm line-clamp-2 flex-1">{activity.title}</p>
           {badge && <span className="text-xs px-2 py-0.5 bg-orange-100 text-orange-700 rounded-full flex-shrink-0">{badge}</span>}
         </div>
-        <p className="text-xs text-gray-500 mt-1">📅 {new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+        <p className="text-xs text-gray-500 mt-1">📅 {new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' })}</p>
         <p className="text-xs text-gray-500">📍 {activity.neighbourhood}</p>
         <p className="text-xs text-gray-500">👥 {activity.currentParticipants}/{activity.maxParticipants} going</p>
       </div>

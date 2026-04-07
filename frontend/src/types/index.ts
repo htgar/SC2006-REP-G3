@@ -171,13 +171,27 @@ export function mapBackendActivity(raw: any): Activity {
   const startDate = new Date(raw.startTime);
   const endDate = new Date(raw.endTime);
   const pad = (n: number) => String(n).padStart(2, '0');
-  const dateStr = startDate.toISOString().split('T')[0];
+  const isUserGenerated = raw.dataSourceType === 'USER_GENERATED';
 
-  // Time is unknown when a scraper only had the date (stored as UTC midnight)
-  const timeUnknown = raw.dataSourceType !== 'USER_GENERATED' &&
+  // Use SGT date to avoid shifting across midnight (e.g. 11pm SGT = next-day UTC)
+  const dateStr = startDate.toLocaleDateString('sv-SE', { timeZone: 'Asia/Singapore' });
+
+  // Scrapers store UTC midnight to signal "time unknown"; user events are stored as UTC and need SGT conversion
+  const timeUnknown = !isUserGenerated &&
     startDate.getUTCHours() === 0 && startDate.getUTCMinutes() === 0;
-  const startTimeStr = timeUnknown ? '' : `${pad(startDate.getUTCHours())}:${pad(startDate.getUTCMinutes())}`;
-  const endTimeStr = timeUnknown ? '' : `${pad(endDate.getUTCHours())}:${pad(endDate.getUTCMinutes())}`;
+
+  let startTimeStr = '', endTimeStr = '';
+  if (!timeUnknown) {
+    if (isUserGenerated) {
+      const sgtStart = startDate.toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' });
+      const sgtEnd = endDate.toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' });
+      startTimeStr = sgtStart.split(' ')[1].slice(0, 5);
+      endTimeStr = sgtEnd.split(' ')[1].slice(0, 5);
+    } else {
+      startTimeStr = `${pad(startDate.getUTCHours())}:${pad(startDate.getUTCMinutes())}`;
+      endTimeStr = `${pad(endDate.getUTCHours())}:${pad(endDate.getUTCMinutes())}`;
+    }
+  }
 
   const categoryMap: Record<string, string> = {
     SPORTS: 'Sports', ARTS: 'Arts', CULTURE: 'Culture', FOOD: 'Food',

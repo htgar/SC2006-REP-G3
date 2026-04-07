@@ -10,6 +10,7 @@ export function formatDate(date: string | Date): string {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Singapore',
   });
 }
 
@@ -21,6 +22,7 @@ export function formatTime(date: string | Date): string {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
+    timeZone: 'Asia/Singapore',
   });
 }
 

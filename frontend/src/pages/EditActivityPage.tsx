@@ -29,7 +29,9 @@ export default function EditActivityPage() {
     apiClient.get(`/activities/${activityId}`).then(res => {
       const a = res.data;
       setActivity(a);
-      const toLocal = (iso: string) => iso ? iso.slice(0, 16) : '';
+      const toLocal = (iso: string) => iso
+        ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' }).slice(0, 16)
+        : '';
       setForm({
         title: a.title,
         description: a.description,
@@ -74,8 +76,8 @@ export default function EditActivityPage() {
         category: form.category,
         address: form.address,
         externalLink: form.externalLink || undefined,
-        startTime: new Date(form.startTime).toISOString(),
-        endTime: new Date(form.endTime).toISOString(),
+        startTime: new Date(form.startTime + '+08:00').toISOString(),
+        endTime: new Date(form.endTime + '+08:00').toISOString(),
       });
 
       // Delete removed images

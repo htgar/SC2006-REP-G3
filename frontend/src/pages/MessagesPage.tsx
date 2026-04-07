@@ -9,8 +9,8 @@ import { ScrollArea } from '../components/ui/scroll-area';
 
 function fmtTime(d: Date) {
   const now = new Date(); const diff = now.getTime() - new Date(d).getTime();
-  if (diff < 86400000) return new Date(d).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit' });
-  return new Date(d).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' });
+  if (diff < 86400000) return new Date(d).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' });
+  return new Date(d).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
 }
 
 export default function MessagesPage() {
