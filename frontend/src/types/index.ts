@@ -176,8 +176,8 @@ export function mapBackendActivity(raw: any): Activity {
   // Time is unknown when a scraper only had the date (stored as UTC midnight)
   const timeUnknown = raw.dataSourceType !== 'USER_GENERATED' &&
     startDate.getUTCHours() === 0 && startDate.getUTCMinutes() === 0;
-  const startTimeStr = timeUnknown ? '' : `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`;
-  const endTimeStr = timeUnknown ? '' : `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
+  const startTimeStr = timeUnknown ? '' : `${pad(startDate.getUTCHours())}:${pad(startDate.getUTCMinutes())}`;
+  const endTimeStr = timeUnknown ? '' : `${pad(endDate.getUTCHours())}:${pad(endDate.getUTCMinutes())}`;
 
   const categoryMap: Record<string, string> = {
     SPORTS: 'Sports', ARTS: 'Arts', CULTURE: 'Culture', FOOD: 'Food',
