@@ -173,8 +173,14 @@ export function mapBackendActivity(raw: any): Activity {
   const pad = (n: number) => String(n).padStart(2, '0');
   const isUserGenerated = raw.dataSourceType === 'USER_GENERATED';
 
-  // Use SGT date to avoid shifting across midnight (e.g. 11pm SGT = next-day UTC)
-  const dateStr = startDate.toLocaleDateString('sv-SE', { timeZone: 'Asia/Singapore' });
+  // Convert UTC → SGT using fixed +8h offset. Singapore has no DST so this is
+  // always correct, and avoids Intl/ICU timezone database issues on Linux.
+  const SGT_OFFSET = 8 * 60 * 60 * 1000;
+  const startSGT = new Date(startDate.getTime() + SGT_OFFSET);
+  const endSGT = new Date(endDate.getTime() + SGT_OFFSET);
+
+  // Use the SGT date string to avoid date shifting across midnight
+  const dateStr = startSGT.toISOString().slice(0, 10);
 
   // Scrapers store UTC midnight to signal "time unknown"; user events are stored as UTC and need SGT conversion
   const timeUnknown = !isUserGenerated &&
@@ -183,10 +189,8 @@ export function mapBackendActivity(raw: any): Activity {
   let startTimeStr = '', endTimeStr = '';
   if (!timeUnknown) {
     if (isUserGenerated) {
-      const sgtStart = startDate.toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' });
-      const sgtEnd = endDate.toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' });
-      startTimeStr = sgtStart.split(' ')[1].slice(0, 5);
-      endTimeStr = sgtEnd.split(' ')[1].slice(0, 5);
+      startTimeStr = startSGT.toISOString().slice(11, 16);
+      endTimeStr = endSGT.toISOString().slice(11, 16);
     } else {
       startTimeStr = `${pad(startDate.getUTCHours())}:${pad(startDate.getUTCMinutes())}`;
       endTimeStr = `${pad(endDate.getUTCHours())}:${pad(endDate.getUTCMinutes())}`;

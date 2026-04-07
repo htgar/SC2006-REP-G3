@@ -29,8 +29,11 @@ export default function EditActivityPage() {
     apiClient.get(`/activities/${activityId}`).then(res => {
       const a = res.data;
       setActivity(a);
+      // Convert UTC ISO to SGT (UTC+8) for datetime-local input. Uses arithmetic
+      // rather than Intl locale APIs to avoid platform-specific ICU data issues on Linux.
+      const SGT_OFFSET = 8 * 60 * 60 * 1000;
       const toLocal = (iso: string) => iso
-        ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' }).replace(' ', 'T').slice(0, 16)
+        ? new Date(new Date(iso).getTime() + SGT_OFFSET).toISOString().slice(0, 16)
         : '';
       setForm({
         title: a.title,
