@@ -30,7 +30,7 @@ export default function EditActivityPage() {
       const a = res.data;
       setActivity(a);
       const toLocal = (iso: string) => iso
-        ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' }).slice(0, 16)
+        ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' }).replace(' ', 'T').slice(0, 16)
         : '';
       setForm({
         title: a.title,
