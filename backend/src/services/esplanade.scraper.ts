@@ -37,7 +37,13 @@ function toId(url: string, index: number): string {
 function parseDate(value: unknown): Date | null {
   if (typeof value !== 'string' || !value.trim()) return null;
   const dt = new Date(value);
-  return Number.isNaN(dt.getTime()) ? null : dt;
+  if (Number.isNaN(dt.getTime())) return null;
+  // Esplanade API returns naive datetime strings (no timezone), which JS parses as UTC.
+  // Subtract 8h to convert from SGT-as-UTC to proper UTC.
+  if (!value.includes('Z') && !value.includes('+') && !value.match(/-\d{2}:\d{2}$/)) {
+    return new Date(dt.getTime() - 8 * 60 * 60 * 1000);
+  }
+  return dt;
 }
 
 export class EsplanadeScraperService {

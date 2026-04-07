@@ -170,7 +170,6 @@ export function getActivityFallback(activity: { sourceName?: string; category?: 
 export function mapBackendActivity(raw: any): Activity {
   const startDate = new Date(raw.startTime);
   const endDate = new Date(raw.endTime);
-  const pad = (n: number) => String(n).padStart(2, '0');
   const isUserGenerated = raw.dataSourceType === 'USER_GENERATED';
 
   // Convert UTC → SGT using fixed +8h offset. Singapore has no DST so this is
@@ -182,19 +181,16 @@ export function mapBackendActivity(raw: any): Activity {
   // Use the SGT date string to avoid date shifting across midnight
   const dateStr = startSGT.toISOString().slice(0, 10);
 
-  // Scrapers store UTC midnight to signal "time unknown"; user events are stored as UTC and need SGT conversion
+  // All scrapers now store proper UTC. UTC midnight is the "time unknown" signal for
+  // date-only scraper events (Kallang, CulturePass). All other events (user-created,
+  // admin-edited, or scrapers with known times) store proper UTC → convert +8h for SGT.
   const timeUnknown = !isUserGenerated &&
     startDate.getUTCHours() === 0 && startDate.getUTCMinutes() === 0;
 
   let startTimeStr = '', endTimeStr = '';
   if (!timeUnknown) {
-    if (isUserGenerated) {
-      startTimeStr = startSGT.toISOString().slice(11, 16);
-      endTimeStr = endSGT.toISOString().slice(11, 16);
-    } else {
-      startTimeStr = `${pad(startDate.getUTCHours())}:${pad(startDate.getUTCMinutes())}`;
-      endTimeStr = `${pad(endDate.getUTCHours())}:${pad(endDate.getUTCMinutes())}`;
-    }
+    startTimeStr = startSGT.toISOString().slice(11, 16);
+    endTimeStr = endSGT.toISOString().slice(11, 16);
   }
 
   const categoryMap: Record<string, string> = {
