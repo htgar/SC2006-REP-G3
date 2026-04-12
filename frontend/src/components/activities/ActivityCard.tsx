@@ -18,7 +18,7 @@ export const ActivityCard: React.FC<Props> = ({
   showInterestButton = true, isInterested = false, onToggleInterest, isOrganiser = false,
 }) => {
   const formatDate = (d: string) =>
-    new Date(d).toLocaleDateString('en-SG', { weekday: 'short', month: 'short', day: 'numeric' });
+    new Date(d).toLocaleDateString('en-SG', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Singapore' });
 
   const fmtTime = (t: string) => {
     if (!t) return '';

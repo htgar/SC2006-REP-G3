@@ -104,8 +104,8 @@ export default function CreateActivityPage() {
       data.append('address', form.address);
       data.append('latitude', String(picked.lat));
       data.append('longitude', String(picked.lng));
-      data.append('startTime', new Date(form.startTime).toISOString());
-      data.append('endTime', new Date(form.endTime).toISOString());
+      data.append('startTime', new Date(form.startTime + '+08:00').toISOString());
+      data.append('endTime', new Date(form.endTime + '+08:00').toISOString());
       if (form.externalLink) data.append('externalLink', form.externalLink);
       images.forEach(img => data.append('images', img));
       await activityService.create(data);

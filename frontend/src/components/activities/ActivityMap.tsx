@@ -271,7 +271,7 @@ export const ActivityMap: React.FC<Props> = ({
             <p style="font-weight:600;font-size:13px;margin:0 0 4px;line-height:1.3">${activity.title}</p>
             <p style="font-size:11px;color:#6b7280;margin:0 0 6px">📍 ${activity.location}</p>
             <p style="font-size:11px;color:#374151;margin:0 0 8px">
-              📅 ${new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}
+              📅 ${new Date(activity.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}
               &nbsp;•&nbsp;${activity.startTime ? `${p2(activity.startTime)} – ${p2(activity.endTime)}` : 'See website'}<br/>
               👥 ${activity.currentParticipants}/${activity.maxParticipants} going
             </p>

@@ -17,7 +17,7 @@ import { Activity, getActivityFallback } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 
-function fmtDate(d: string) { return new Date(d).toLocaleDateString('en-SG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); }
+function fmtDate(d: string) { return new Date(d).toLocaleDateString('en-SG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Singapore' }); }
 function fmtTime(t: string) {
   if (!t) return '';
   const [h, m] = t.split(':'); const hr = parseInt(h);

@@ -13,7 +13,7 @@ const getCatColor = (cat: string) => ({
 }[cat] || 'bg-gray-100 text-gray-800');
 
 function ActivityCardMini({ activity, onClick }: { activity: Activity; onClick: () => void }) {
-  const fmtDate = (d: string) => new Date(d).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  const fmtDate = (d: string) => new Date(d).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
   const fmtTime = (t: string) => {
     if (!t) return '';
     const [h, m] = t.split(':'); const hr = parseInt(h);

@@ -219,7 +219,7 @@ export default function AdminEventsPage() {
                     )}
                   </div>
                   <p className="text-xs text-gray-500 mt-1 truncate">
-                    {event.category} · {new Date(event.date).toLocaleDateString('en-SG')} · {event.neighbourhood}
+                    {event.category} · {new Date(event.date).toLocaleDateString('en-SG', { timeZone: 'Asia/Singapore' })} · {event.neighbourhood}
                   </p>
                   <p className="text-xs text-gray-400 mt-0.5">{event.sourceName || 'User Created'}</p>
                 </div>

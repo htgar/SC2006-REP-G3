@@ -48,7 +48,9 @@ function toDateTime(dateStr: string, timeStr?: string): Date | null {
         if (ampm === 'PM' && hours < 12) hours += 12;
         if (ampm === 'AM' && hours === 12) hours = 0;
 
-        date.setHours(hours, minutes, 0, 0);
+        // Treat scraped hours/minutes as SGT (UTC+8) and store as proper UTC
+        const SGT_OFFSET = 8 * 60 * 60 * 1000;
+        date.setTime(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hours, minutes, 0, 0) - SGT_OFFSET);
       }
     }
 

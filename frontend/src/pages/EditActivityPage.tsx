@@ -29,7 +29,12 @@ export default function EditActivityPage() {
     apiClient.get(`/activities/${activityId}`).then(res => {
       const a = res.data;
       setActivity(a);
-      const toLocal = (iso: string) => iso ? iso.slice(0, 16) : '';
+// Convert UTC ISO to SGT (UTC+8) for datetime-local input. Uses arithmetic
+      // rather than Intl locale APIs to avoid platform-specific ICU data issues on Linux.
+      const SGT_OFFSET = 8 * 60 * 60 * 1000;
+      const toLocal = (iso: string) => iso
+        ? new Date(new Date(iso).getTime() + SGT_OFFSET).toISOString().slice(0, 16)
+        : '';
       setForm({
         title: a.title,
         description: a.description,
@@ -74,8 +79,8 @@ export default function EditActivityPage() {
         category: form.category,
         address: form.address,
         externalLink: form.externalLink || undefined,
-        startTime: new Date(form.startTime).toISOString(),
-        endTime: new Date(form.endTime).toISOString(),
+        startTime: new Date(form.startTime + '+08:00').toISOString(),
+        endTime: new Date(form.endTime + '+08:00').toISOString(),
       });
 
       // Delete removed images

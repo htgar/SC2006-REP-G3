@@ -170,14 +170,28 @@ export function getActivityFallback(activity: { sourceName?: string; category?: 
 export function mapBackendActivity(raw: any): Activity {
   const startDate = new Date(raw.startTime);
   const endDate = new Date(raw.endTime);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const dateStr = startDate.toISOString().split('T')[0];
+  const isUserGenerated = raw.dataSourceType === 'USER_GENERATED';
 
-  // Time is unknown when a scraper only had the date (stored as UTC midnight)
-  const timeUnknown = raw.dataSourceType !== 'USER_GENERATED' &&
+  // Convert UTC → SGT using fixed +8h offset. Singapore has no DST so this is
+  // always correct, and avoids Intl/ICU timezone database issues on Linux.
+  const SGT_OFFSET = 8 * 60 * 60 * 1000;
+  const startSGT = new Date(startDate.getTime() + SGT_OFFSET);
+  const endSGT = new Date(endDate.getTime() + SGT_OFFSET);
+
+  // Use the SGT date string to avoid date shifting across midnight
+  const dateStr = startSGT.toISOString().slice(0, 10);
+
+  // All scrapers now store proper UTC. UTC midnight is the "time unknown" signal for
+  // date-only scraper events (Kallang, CulturePass). All other events (user-created,
+  // admin-edited, or scrapers with known times) store proper UTC → convert +8h for SGT.
+  const timeUnknown = !isUserGenerated &&
     startDate.getUTCHours() === 0 && startDate.getUTCMinutes() === 0;
-  const startTimeStr = timeUnknown ? '' : `${pad(startDate.getHours())}:${pad(startDate.getMinutes())}`;
-  const endTimeStr = timeUnknown ? '' : `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
+
+  let startTimeStr = '', endTimeStr = '';
+  if (!timeUnknown) {
+    startTimeStr = startSGT.toISOString().slice(11, 16);
+    endTimeStr = endSGT.toISOString().slice(11, 16);
+  }
 
   const categoryMap: Record<string, string> = {
     SPORTS: 'Sports', ARTS: 'Arts', CULTURE: 'Culture', FOOD: 'Food',
